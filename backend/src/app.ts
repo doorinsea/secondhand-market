@@ -1,0 +1,28 @@
+import express from 'express'
+import type { ErrorRequestHandler } from 'express'
+import type { DatabaseSync } from 'node:sqlite'
+import { createAuthRouter } from './auth.ts'
+import { initializeDatabase } from './db.ts'
+import { sendError } from './http.ts'
+import { createItemsRouter } from './items.ts'
+
+export function createApp(db: DatabaseSync) {
+  initializeDatabase(db)
+  const app = express()
+  app.disable('x-powered-by')
+  app.use('/api/auth', express.json({ limit: '16kb' }), createAuthRouter(db))
+  app.use('/api', express.json({ limit: '10mb' }), createItemsRouter(db))
+  app.use((_req, res) => sendError(res, 404, 'NOT_FOUND', '该接口不存在'))
+
+  const handleError: ErrorRequestHandler = (error, _req, res, next) => {
+    if (res.headersSent) return next(error)
+    if (error.status === 413) return sendError(res, 413, 'PAYLOAD_TOO_LARGE', '提交内容过大')
+    if (error.status === 400 || error.status === 415) {
+      return sendError(res, error.status, 'INVALID_BODY', '请求需要使用受支持的 JSON 格式')
+    }
+    console.error(error)
+    sendError(res, 500, 'INTERNAL_ERROR', '服务器暂时无法处理该请求')
+  }
+  app.use(handleError)
+  return app
+}

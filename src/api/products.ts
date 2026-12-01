@@ -1,0 +1,49 @@
+import type { CreateItemInput, Item } from '../types'
+import type { ListQuery } from './index'
+
+type PublishProduct = Omit<CreateItemInput, 'images'> & { images: Blob[] }
+
+export class ProductError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message)
+  }
+}
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const response = await fetch('/api' + path, { ...options, credentials: 'same-origin' })
+  if (response.ok) return response.json()
+
+  const payload = await response.json().catch(() => null)
+  const message: unknown = payload?.error?.message
+  throw new ProductError(
+    response.status,
+    typeof message === 'string' ? message : '暂时无法连接商品服务，请稍后重试。',
+  )
+}
+
+export const productApi = {
+  list({ category, q }: ListQuery, signal: AbortSignal) {
+    const query = new URLSearchParams()
+    if (category && category !== 'all') query.set('category', category)
+    if (q) query.set('q', q)
+    return request<Item[]>('/items?' + query, { signal })
+  },
+  get(id: string, signal: AbortSignal) {
+    return request<Item>('/items/' + encodeURIComponent(id), { signal })
+  },
+  mine(signal: AbortSignal) {
+    return request<Item[]>('/me/items', { signal })
+  },
+  create({ images, ...fields }: PublishProduct) {
+    const body = new FormData()
+    for (const [name, value] of Object.entries(fields)) {
+      if (value !== undefined) body.set(name, String(value))
+    }
+    images.forEach((image, index) => body.append('images', image, `photo-${index + 1}.jpg`))
+    return request<Item>('/items', { method: 'POST', body })
+  },
+}
+
+export function productErrorMessage(error: unknown) {
+  return error instanceof ProductError ? error.message : '暂时无法连接商品服务，请稍后重试。'
+}

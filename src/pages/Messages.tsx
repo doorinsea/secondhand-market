@@ -40,7 +40,6 @@ export function Messages() {
     <div>
       <header className="bg-gradient-to-b from-brand to-[#ffe95c] px-4 pb-4 pt-[calc(env(safe-area-inset-top)+1rem)]">
         <h1 className="text-lg font-extrabold">消息</h1>
-        <p className="text-[11px] text-black/50">买家和卖家的对话都在这里</p>
       </header>
 
       <div className="p-3">
@@ -55,7 +54,7 @@ export function Messages() {
             <p className="text-4xl">💬</p>
             <p className="mt-3 text-sm text-neutral-600">还没有对话</p>
             <p className="mt-1 text-xs text-neutral-400">
-              在商品详情页点「联系卖家」，对话会出现在这里
+              站内聊天功能开发中
             </p>
             <Link
               to="/"

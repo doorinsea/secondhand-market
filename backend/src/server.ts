@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { createApp } from './app.ts'
@@ -14,7 +14,7 @@ const databasePath = process.env.MARKET_DB_PATH
   : fileURLToPath(new URL('../data/market.sqlite', import.meta.url))
 mkdirSync(dirname(databasePath), { recursive: true })
 const db = new DatabaseSync(databasePath)
-const server = createApp(db).listen(port, '127.0.0.1', () => {
+const server = createApp(db, join(dirname(databasePath), 'uploads')).listen(port, '127.0.0.1', () => {
   console.log(`后端已启动：http://127.0.0.1:${port}/api/items`)
 })
 server.on('error', (error) => {

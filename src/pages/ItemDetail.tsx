@@ -1,17 +1,28 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { chatApi, sellerApi } from '../api'
+import { productApi, ProductError, productErrorMessage } from '../api/products'
 import { useToast } from '../components/Toast'
 import { useItems } from '../store/ItemsContext'
-import { categoryMeta, CONDITION_LABEL, creditOf, type SellerProfile } from '../types'
+import { useProductQuery } from '../store/useProductQuery'
+import { categoryMeta, CONDITION_LABEL, creditOf, ITEM_STATUS_LABEL, type Item, type SellerProfile } from '../types'
 import { formatPrice, timeAgo } from '../utils'
 
 export function ItemDetail() {
+  const { id = '' } = useParams<{ id: string }>()
+  const load = useCallback((signal: AbortSignal) => productApi.get(id, signal), [id])
+  const { data: item, loading, error, retry } = useProductQuery(load)
+  if (loading) return <LoadingItem />
+  if (item) return <ItemDetails key={item.id} item={item} />
+  if (error instanceof ProductError && error.status === 404) return <ItemUnavailable />
+  return <ItemUnavailable error={productErrorMessage(error)} retry={retry} />
+}
+
+export function DemoItemDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { show } = useToast()
   const { items, loading, like } = useItems()
-  const [active, setActive] = useState(0)
   const [seller, setSeller] = useState<SellerProfile | null>(null)
   const [contacting, setContacting] = useState(false)
 
@@ -31,42 +42,13 @@ export function ItemDetail() {
     }
   }, [item?.sellerId])
 
-  if (loading) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center bg-white">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-neutral-200 border-t-black" />
-      </div>
-    )
-  }
-
-  if (!item) {
-    return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-white px-6 text-center">
-        <p className="text-4xl">🔍</p>
-        <p className="text-sm text-neutral-600">这件闲置可能已经被卖掉了</p>
-        <button
-          type="button"
-          onClick={() => navigate('/')}
-          className="rounded-full bg-brand px-5 py-2 text-sm font-semibold"
-        >
-          回首页逛逛
-        </button>
-      </div>
-    )
-  }
-
-  const meta = categoryMeta(item.category)
-  const images = item.images
-  const sold = item.status === 'sold'
+  if (loading) return <LoadingItem />
+  if (!item) return <ItemUnavailable />
   const mine = item.sellerId === 'me'
 
   async function handleContact() {
     if (!item) return
-    if (mine) {
-      show('这是你自己发布的商品')
-      return
-    }
-    if (contacting) return
+    if (mine || contacting) return
     setContacting(true)
     try {
       const conversation = await chatApi.ensure(item.id)
@@ -78,11 +60,59 @@ export function ItemDetail() {
   }
 
   return (
+    <ItemDetails
+      key={item.id}
+      item={item}
+      demo={{
+        seller,
+        mine,
+        contacting,
+        contact: handleContact,
+        like: () => {
+          void like(item.id)
+          show('已加入想要，卖家会收到通知')
+        },
+      }}
+    />
+  )
+}
+
+function LoadingItem() {
+  return <p role="status" className="py-12 text-center text-sm text-neutral-600">正在加载商品…</p>
+}
+
+function ItemUnavailable({ error, retry }: { error?: string; retry?: () => void }) {
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-white px-6 text-center">
+      <p role={error ? 'alert' : undefined} className="text-sm text-neutral-600">{error ?? '找不到该商品'}</p>
+      {retry && <button type="button" onClick={retry} className="text-sm font-semibold underline">重新加载</button>}
+      <Link to="/" className="rounded-full bg-brand px-5 py-2 text-sm font-semibold">回首页逛逛</Link>
+    </div>
+  )
+}
+
+interface DemoActions {
+  seller: SellerProfile | null
+  mine: boolean
+  contacting: boolean
+  contact(): Promise<void>
+  like(): void
+}
+
+function ItemDetails({ item, demo }: { item: Item; demo?: DemoActions }) {
+  const navigate = useNavigate()
+  const [active, setActive] = useState(0)
+  const meta = categoryMeta(item.category)
+  const images = item.images
+  const sold = item.status === 'sold'
+
+  return (
     <div className="flex min-h-dvh flex-col bg-white">
       <div className={`relative aspect-square w-full bg-gradient-to-br ${meta.gradient}`}>
         {images.length > 0 ? (
           <div
             className="flex h-full w-full snap-x snap-mandatory overflow-x-auto"
+            aria-label="商品图片"
             onScroll={(event) => {
               const track = event.currentTarget
               setActive(Math.round(track.scrollLeft / track.clientWidth))
@@ -153,7 +183,7 @@ export function ItemDetail() {
               {formatPrice(item.price)}
             </span>
             <span className="pb-1 text-xs text-neutral-400">
-              {CONDITION_LABEL[item.condition]} · {item.likes} 人想要
+              {CONDITION_LABEL[item.condition]} · {demo ? `${item.likes} 人想要` : ITEM_STATUS_LABEL[item.status]}
             </span>
           </div>
           <h1 className="mt-2 text-lg font-semibold leading-7">{item.title}</h1>
@@ -185,38 +215,34 @@ export function ItemDetail() {
           </p>
         </section>
 
-        <Link
-          to={`/user/${item.sellerId}`}
-          className="flex items-center gap-3 rounded-2xl bg-neutral-50 p-3"
-        >
+        <div className="flex items-center gap-3 rounded-2xl bg-neutral-50 p-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-lg shadow-sm">
             {item.sellerAvatar}
           </div>
           <div className="flex-1">
             <p className="text-sm font-medium">{item.seller}</p>
             <p className="text-[11px] text-neutral-400">
-              {seller
-                ? `${creditOf(seller.stats).level} · 已售 ${seller.stats.soldCount} 单`
+              {demo?.seller
+                ? `${creditOf(demo.seller.stats).level} · 已售 ${demo.seller.stats.soldCount} 单`
                 : '个人卖家'}
             </p>
           </div>
-          <span className="rounded-full border border-black/10 px-3 py-1.5 text-xs text-neutral-600">
-            查看主页
-          </span>
-        </Link>
+          {demo && (
+            <Link to={`/user/${item.sellerId}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs text-neutral-600">
+              查看主页
+            </Link>
+          )}
+        </div>
 
         {item.contact && (
           <p className="text-[11px] leading-5 text-neutral-400">
             卖家留下的联系方式：{item.contact}
-            <span className="text-neutral-400">（建议优先使用站内私信）</span>
           </p>
         )}
 
-        <p className="pb-2 text-[11px] leading-5 text-neutral-400">
-          提示：同城优先当面交易，验货后再确认。不要脱离平台转账。
-        </p>
       </div>
 
+      {demo && (
       <div className="sticky bottom-0 flex items-center gap-3 border-t border-black/5 bg-white/95 px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur">
         <div className="flex-1">
           <p className="text-[11px] text-neutral-400">到手价</p>
@@ -230,14 +256,14 @@ export function ItemDetail() {
           </p>
         </div>
 
-        {!mine && (
+        {!demo.mine && (
           <button
             type="button"
-            onClick={() => void handleContact()}
-            disabled={contacting}
+            onClick={() => void demo.contact()}
+            disabled={demo.contacting}
             className="rounded-full border border-black/10 px-4 py-2.5 text-sm font-medium disabled:opacity-60"
           >
-            {contacting ? '打开中…' : '联系卖家'}
+            {demo.contacting ? '打开中…' : '联系卖家'}
           </button>
         )}
 
@@ -252,16 +278,14 @@ export function ItemDetail() {
         ) : (
           <button
             type="button"
-            onClick={() => {
-              void like(item.id)
-              show('已加入想要，卖家会收到通知')
-            }}
+            onClick={demo.like}
             className="rounded-full bg-brand px-6 py-2.5 text-sm font-semibold shadow-sm"
           >
             我想要
           </button>
         )}
       </div>
+      )}
     </div>
   )
 }

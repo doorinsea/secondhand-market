@@ -8,7 +8,6 @@ import type {
   ReviewInput,
   SellerProfile,
 } from '../types'
-import { seedConversations, seedMessages } from '../data/chat'
 import { seedItems } from '../data/seed'
 import { sellerProfiles, sellerReviews } from '../data/sellers'
 
@@ -16,6 +15,8 @@ const ITEMS_KEY = 'secondhand.items.v2'
 const CONVOS_KEY = 'secondhand.conversations.v1'
 const MESSAGES_KEY = 'secondhand.messages.v1'
 const REVIEWS_KEY = 'secondhand.reviews.v1'
+const seedConversationIds = new Set(['convo-1', 'convo-2', 'convo-3'])
+let seedChatCleared = false
 
 const delay = (ms = 100) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
@@ -40,12 +41,29 @@ function loadItems() {
   return load<Item>(ITEMS_KEY, seedItems)
 }
 
+// Remove the old fixtures from browsers that already saved them.
+function clearSeedChat() {
+  if (seedChatCleared) return
+
+  const conversations = load<Conversation>(CONVOS_KEY, [])
+  const remainingConversations = conversations.filter(({ id }) => !seedConversationIds.has(id))
+  if (remainingConversations.length !== conversations.length) save(CONVOS_KEY, remainingConversations)
+
+  const messages = load<Message>(MESSAGES_KEY, [])
+  const remainingMessages = messages.filter(({ conversationId }) => !seedConversationIds.has(conversationId))
+  if (remainingMessages.length !== messages.length) save(MESSAGES_KEY, remainingMessages)
+
+  seedChatCleared = true
+}
+
 function loadConversations() {
-  return load<Conversation>(CONVOS_KEY, seedConversations)
+  clearSeedChat()
+  return load<Conversation>(CONVOS_KEY, [])
 }
 
 function loadMessages() {
-  return load<Message>(MESSAGES_KEY, seedMessages)
+  clearSeedChat()
+  return load<Message>(MESSAGES_KEY, [])
 }
 
 const REPLY_POOL: { test: RegExp; replies: string[] }[] = [

@@ -4,7 +4,7 @@ import { ToastProvider } from './components/Toast'
 import { AuthPage } from './pages/Auth'
 import { Chat } from './pages/Chat'
 import { Home } from './pages/Home'
-import { ItemDetail } from './pages/ItemDetail'
+import { DemoItemDetail, ItemDetail } from './pages/ItemDetail'
 import { Messages } from './pages/Messages'
 import { Mine } from './pages/Mine'
 import { Publish } from './pages/Publish'
@@ -21,6 +21,7 @@ export default function App() {
             <Route element={<Layout />}>
               <Route path="/" element={<Home />} />
               <Route path="/item/:id" element={<ItemDetail />} />
+              <Route path="/demo/item/:id" element={<DemoItemDetail />} />
               <Route path="/messages" element={<Messages />} />
               <Route path="/chat/:id" element={<Chat />} />
               <Route path="/user/:id" element={<UserProfile />} />

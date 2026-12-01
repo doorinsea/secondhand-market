@@ -1,27 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { productApi, productErrorMessage } from '../api/products'
 import { CategoryTabs } from '../components/CategoryTabs'
 import { ItemCard } from '../components/ItemCard'
-import { useItems } from '../store/ItemsContext'
+import { useProductQuery } from '../store/useProductQuery'
 import { categoryMeta, type Category } from '../types'
 
 export function Home() {
-  const { items, loading, error, refresh } = useItems()
   const [category, setCategory] = useState<Category | 'all'>('all')
   const [query, setQuery] = useState('')
-
-  const filtered = useMemo(() => {
-    const keyword = query.trim().toLowerCase()
-    return items
-      .filter((item) => category === 'all' || item.category === category)
-      .filter(
-        (item) =>
-          !keyword ||
-          item.title.toLowerCase().includes(keyword) ||
-          item.description.toLowerCase().includes(keyword),
-      )
-      .sort((a, b) => b.createdAt - a.createdAt)
-  }, [items, category, query])
+  const keyword = query.trim()
+  const load = useCallback((signal: AbortSignal) => productApi.list({ category, q: keyword }, signal), [category, keyword])
+  const { data: items = [], loading, error, retry } = useProductQuery(load)
 
   const heading = category === 'all' ? '最新上架' : `${categoryMeta(category).label}好物`
 
@@ -49,6 +39,7 @@ export function Home() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="搜一搜：iPad、教材、落地灯…"
+            maxLength={100}
             className="w-full bg-transparent text-sm outline-none placeholder:text-neutral-400"
           />
           {query && (
@@ -70,7 +61,7 @@ export function Home() {
       <section className="px-4 pb-4">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-neutral-800">{heading}</h2>
-          <span className="text-[11px] text-neutral-400">{filtered.length} 件</span>
+          {!loading && !error && <span className="text-[11px] text-neutral-400">{items.length} 件</span>}
         </div>
 
         {loading ? (
@@ -81,23 +72,23 @@ export function Home() {
           </div>
         ) : error ? (
           <div className="rounded-2xl bg-white p-6 text-center">
-            <p className="text-sm text-neutral-500">{error}</p>
+            <p role="alert" className="text-sm text-neutral-500">{productErrorMessage(error)}</p>
             <button
               type="button"
-              onClick={() => void refresh()}
+              onClick={retry}
               className="mt-3 rounded-full bg-black px-4 py-2 text-xs font-medium text-white"
             >
               重新加载
             </button>
           </div>
-        ) : filtered.length === 0 ? (
+        ) : items.length === 0 ? (
           <div className="rounded-2xl bg-white px-6 py-12 text-center">
             <p className="text-4xl">🫙</p>
             <p className="mt-3 text-sm font-medium text-neutral-700">
               {query ? '没有找到相关闲置' : '这个分类还没有闲置'}
             </p>
             <p className="mt-1 text-xs text-neutral-400">
-              {query ? '换个关键词试试，或者发布一条求购' : '来发布第一件，占个沙发'}
+              {query ? '换个关键词试试' : '来发布第一件闲置'}
             </p>
             <Link
               to="/publish"
@@ -108,7 +99,7 @@ export function Home() {
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3">
-            {filtered.map((item) => (
+            {items.map((item) => (
               <ItemCard key={item.id} item={item} />
             ))}
           </div>

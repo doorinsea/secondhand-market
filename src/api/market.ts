@@ -81,21 +81,41 @@ export const marketApi = {
 }
 
 let events: EventSource | undefined
+let reconnectTimer: number | undefined
+let reconnectDelay = 1000
 const subscribers = new Set<() => void>()
+
+function connectToChat() {
+  if (events || reconnectTimer !== undefined || !subscribers.size) return
+  const stream = new EventSource('/api/chat/events')
+  events = stream
+  stream.onopen = () => { reconnectDelay = 1000 }
+  stream.onmessage = () => {
+    for (const refresh of subscribers) refresh()
+  }
+  stream.onerror = () => {
+    // EventSource retries ordinary disconnects, but stops after some HTTP errors.
+    if (events !== stream || stream.readyState !== EventSource.CLOSED) return
+    events = undefined
+    reconnectTimer = window.setTimeout(() => {
+      reconnectTimer = undefined
+      connectToChat()
+    }, reconnectDelay)
+    reconnectDelay = Math.min(reconnectDelay * 2, 30_000)
+  }
+}
 
 export function subscribeToChat(callback: () => void) {
   subscribers.add(callback)
-  if (!events) {
-    events = new EventSource('/api/chat/events')
-    events.onmessage = () => {
-      for (const refresh of subscribers) refresh()
-    }
-  }
+  connectToChat()
   return () => {
     subscribers.delete(callback)
     if (!subscribers.size) {
       events?.close()
       events = undefined
+      window.clearTimeout(reconnectTimer)
+      reconnectTimer = undefined
+      reconnectDelay = 1000
     }
   }
 }

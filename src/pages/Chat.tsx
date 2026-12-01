@@ -90,7 +90,7 @@ export function Chat() {
         <p className="text-sm text-neutral-500">这个会话不存在或已失效</p>
         <button
           type="button"
-          onClick={() => navigate('/messages')}
+          onClick={() => navigate('/demo/messages')}
           className="rounded-full bg-brand px-5 py-2 text-sm font-semibold"
         >
           去消息列表

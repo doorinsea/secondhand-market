@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { chatApi, sellerApi } from '../api'
 import { productApi, ProductError, productErrorMessage } from '../api/products'
 import { useToast } from '../components/Toast'
+import { ItemTradeActions } from '../components/ItemTradeActions'
 import { useItems } from '../store/ItemsContext'
 import { useProductQuery } from '../store/useProductQuery'
 import { categoryMeta, CONDITION_LABEL, creditOf, ITEM_STATUS_LABEL, type Item, type SellerProfile } from '../types'
@@ -13,7 +14,7 @@ export function ItemDetail() {
   const load = useCallback((signal: AbortSignal) => productApi.get(id, signal), [id])
   const { data: item, loading, error, retry } = useProductQuery(load)
   if (loading) return <LoadingItem />
-  if (item) return <ItemDetails key={item.id} item={item} />
+  if (item) return <ItemDetails key={item.id} item={item} refresh={retry} />
   if (error instanceof ProductError && error.status === 404) return <ItemUnavailable />
   return <ItemUnavailable error={productErrorMessage(error)} retry={retry} />
 }
@@ -52,7 +53,7 @@ export function DemoItemDetail() {
     setContacting(true)
     try {
       const conversation = await chatApi.ensure(item.id)
-      navigate(`/chat/${conversation.id}`)
+      navigate(`/demo/chat/${conversation.id}`)
     } catch {
       show('暂时无法发起对话')
       setContacting(false)
@@ -99,7 +100,7 @@ interface DemoActions {
   like(): void
 }
 
-function ItemDetails({ item, demo }: { item: Item; demo?: DemoActions }) {
+function ItemDetails({ item, demo, refresh }: { item: Item; demo?: DemoActions; refresh?: () => void }) {
   const navigate = useNavigate()
   const [active, setActive] = useState(0)
   const meta = categoryMeta(item.category)
@@ -227,11 +228,9 @@ function ItemDetails({ item, demo }: { item: Item; demo?: DemoActions }) {
                 : '个人卖家'}
             </p>
           </div>
-          {demo && (
-            <Link to={`/user/${item.sellerId}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs text-neutral-600">
-              查看主页
-            </Link>
-          )}
+          <Link to={`${demo ? '/demo' : ''}/user/${item.sellerId}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs text-neutral-600">
+            查看主页
+          </Link>
         </div>
 
         {item.contact && (
@@ -241,6 +240,8 @@ function ItemDetails({ item, demo }: { item: Item; demo?: DemoActions }) {
         )}
 
       </div>
+
+      {refresh && <ItemTradeActions item={item} refresh={refresh} />}
 
       {demo && (
       <div className="sticky bottom-0 flex items-center gap-3 border-t border-black/5 bg-white/95 px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur">

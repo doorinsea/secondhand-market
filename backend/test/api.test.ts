@@ -57,6 +57,117 @@ async function signIn(api: RunningApi, credentials = seller) {
   return cookie.split(';', 1)[0]
 }
 
+const outsider = { username: '第三位同学', password: 'local-test-password-3' }
+
+async function marketFixture(api: RunningApi) {
+  const [sellerCookie, buyerCookie, outsiderCookie] = await Promise.all(
+    [seller, buyer, outsider].map(async (account) => {
+      assert.equal((await api.request('/api/auth/register', 'POST', account)).status, 201)
+      return signIn(api, account)
+    }),
+  )
+  const published = await api.request('/api/items', 'POST', paper, sellerCookie)
+  assert.equal(published.status, 201)
+  const item = await published.json()
+  return { sellerCookie, buyerCookie, outsiderCookie, item }
+}
+
+test('locks price and stock, releases cancelled orders and completes after both confirmations', async (t) => {
+  const api = await serve(':memory:')
+  t.after(() => api.close())
+  const { sellerCookie, buyerCookie, outsiderCookie, item } = await marketFixture(api)
+  const orderBody = { itemId: item.id, expectedPriceCents: 1 }
+  const place = (cookie: string) => api.request('/api/orders', 'POST', orderBody, cookie)
+  const price = (cookie: string) => api.request('/api/items/' + item.id + '/price', 'PATCH', { priceCents: 200 }, cookie)
+  const action = (id: string, kind: string, cookie: string) => api.request('/api/orders/' + id + '/' + kind, 'POST', {}, cookie)
+  const status = async () => (await (await api.request('/api/items/' + item.id)).json()).status
+
+  assert.equal((await place(sellerCookie)).status, 403)
+  assert.equal((await price(buyerCookie)).status, 403)
+  const attempts = await Promise.all([place(buyerCookie), place(outsiderCookie)])
+  assert.deepEqual(attempts.map((response) => response.status).sort(), [201, 409])
+  const firstOrder = await attempts.find((response) => response.ok)!.json()
+  const winningCookie = attempts[0].ok ? buyerCookie : outsiderCookie
+  const otherCookie = attempts[0].ok ? outsiderCookie : buyerCookie
+  assert.equal(firstOrder.priceCents, 1)
+  assert.equal(await status(), 'reserved')
+  assert.equal((await price(sellerCookie)).status, 409)
+  assert.equal((await action(firstOrder.id, 'cancel', otherCookie)).status, 404)
+  assert.equal((await (await action(firstOrder.id, 'confirm', winningCookie)).json()).status, 'pending')
+  assert.equal((await (await action(firstOrder.id, 'cancel', sellerCookie)).json()).status, 'cancelled')
+  assert.equal(await status(), 'available')
+  assert.equal((await price(sellerCookie)).status, 200)
+  assert.equal((await place(otherCookie)).status, 409)
+
+  const secondOrder = await (await api.request('/api/orders', 'POST', { ...orderBody, expectedPriceCents: 200 }, otherCookie)).json()
+  assert.equal(secondOrder.priceCents, 200)
+  const confirmations = await Promise.all([action(secondOrder.id, 'confirm', sellerCookie), action(secondOrder.id, 'confirm', otherCookie)])
+  const secondStates = await Promise.all(confirmations.map(async (response) => (await response.json()).status))
+  assert.deepEqual(secondStates.sort(), ['completed', 'pending'])
+  assert.equal(await status(), 'sold')
+  assert.equal((await action(secondOrder.id, 'cancel', sellerCookie)).status, 409)
+  assert.equal((await api.request('/api/orders', 'POST', { ...orderBody, expectedPriceCents: 200 }, winningCookie)).status, 409)
+  const sellerOrders = await (await api.request('/api/orders', 'GET', undefined, sellerCookie)).json()
+  assert.equal(sellerOrders.find((order: { id: string }) => order.id === firstOrder.id).status, 'cancelled')
+})
+
+test('stores a private chat, pushes updates and counts unread messages', { timeout: 10000 }, async (t) => {
+  const api = await serve(':memory:')
+  t.after(() => api.close())
+  const { sellerCookie, buyerCookie, outsiderCookie, item } = await marketFixture(api)
+  const startChat = () => api.request('/api/chats', 'POST', { itemId: item.id }, buyerCookie)
+  const started = await startChat()
+  assert.equal(started.status, 201)
+  const { id } = await started.json()
+  assert.equal((await (await startChat()).json()).id, id)
+  assert.equal((await api.request('/api/chats/' + id, 'GET', undefined, outsiderCookie)).status, 404)
+  assert.equal((await api.request('/api/chats/' + id + '/messages', 'POST', { text: '无权发送' }, outsiderCookie)).status, 404)
+  assert.equal((await api.request('/api/chat/events')).status, 401)
+
+  const stream = await api.request('/api/chat/events', 'GET', undefined, sellerCookie)
+  assert.equal(stream.status, 200)
+  assert.match(stream.headers.get('Content-Type')!, /text\/event-stream/)
+  const reader = stream.body!.getReader()
+  try {
+    const decoder = new TextDecoder()
+    assert.match(decoder.decode((await reader.read()).value), /data: ready/)
+    const message = await api.request('/api/chats/' + id + '/messages', 'POST', { text: '可以面交吗？' }, buyerCookie)
+    assert.equal(message.status, 201)
+    assert.match(decoder.decode((await reader.read()).value), /data: update/)
+    const chat = await (await api.request('/api/chats/' + id, 'GET', undefined, sellerCookie)).json()
+    assert.equal(chat.messages[0].text, '可以面交吗？')
+    assert.equal((await (await api.request('/api/chat/unread', 'GET', undefined, sellerCookie)).json()).count, 1)
+    assert.equal((await api.request('/api/chats/' + id + '/read', 'POST', { messageId: chat.messages[0].id }, sellerCookie)).status, 200)
+    assert.equal((await (await api.request('/api/chat/unread', 'GET', undefined, sellerCookie)).json()).count, 0)
+  } finally {
+    await reader.cancel()
+  }
+})
+
+test('accepts one review per party for a completed order and lists it for the recipient', async (t) => {
+  const api = await serve(':memory:')
+  t.after(() => api.close())
+  const { sellerCookie, buyerCookie, outsiderCookie, item } = await marketFixture(api)
+  const created = await api.request('/api/orders', 'POST', { itemId: item.id, expectedPriceCents: 1 }, buyerCookie)
+  assert.equal(created.status, 201)
+  const order = await created.json()
+  const review = (cookie: string, rating = 5) => api.request('/api/orders/' + order.id + '/reviews', 'POST', { rating, content: '沟通顺畅' }, cookie)
+  assert.equal((await review(buyerCookie)).status, 409)
+  assert.equal((await api.request('/api/orders/' + order.id + '/confirm', 'POST', {}, sellerCookie)).status, 200)
+  assert.equal((await api.request('/api/orders/' + order.id + '/confirm', 'POST', {}, buyerCookie)).status, 200)
+  assert.equal((await review(outsiderCookie)).status, 404)
+  assert.equal((await review(buyerCookie, 6)).status, 400)
+  assert.equal((await review(buyerCookie)).status, 201)
+  assert.equal((await review(buyerCookie)).status, 409)
+  assert.equal((await review(sellerCookie, 4)).status, 201)
+  const profile = await (await api.request('/api/profiles/' + item.sellerId)).json()
+  assert.equal(profile.reviews.length, 1)
+  assert.equal(profile.reviews[0].reviewerUsername, buyer.username)
+  assert.equal(profile.reviews[0].rating, 5)
+  const buyerProfile = await (await api.request('/api/profiles/' + order.buyerId)).json()
+  assert.equal(buyerProfile.reviews[0].rating, 4)
+})
+
 test('registers and authenticates a user, then revokes the session on logout', async (t) => {
   const api = await serve(':memory:')
   t.after(() => api.close())

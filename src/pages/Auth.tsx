@@ -10,7 +10,10 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const { user, loading, login } = useAuth()
   const navigate = useNavigate()
   const { state } = useLocation()
-  const destination = state?.returnTo === '/publish' ? '/publish' : '/mine'
+  const requested: unknown = state?.returnTo
+  const destination = typeof requested === 'string' && /^\/(?:publish|orders|messages|item\/[\w-]+|chat\/[\w-]+)$/.test(requested)
+    ? requested
+    : '/mine'
   const registering = mode === 'register'
   const registeredUsername = !registering && typeof state?.registeredUsername === 'string'
     ? state.registeredUsername

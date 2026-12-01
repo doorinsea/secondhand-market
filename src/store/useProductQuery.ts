@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 export function useProductQuery<T>(load: (signal: AbortSignal) => Promise<T>) {
   const [attempt, setAttempt] = useState(0)
@@ -22,10 +22,12 @@ export function useProductQuery<T>(load: (signal: AbortSignal) => Promise<T>) {
   }, [load, attempt])
 
   const current = result?.load === load && result.attempt === attempt ? result : undefined
+  const data = result?.load === load ? result.data : undefined
+  const retry = useCallback(() => setAttempt((currentAttempt) => currentAttempt + 1), [])
   return {
-    data: current?.data,
+    data,
     error: current?.error,
-    loading: !current,
-    retry: () => setAttempt((currentAttempt) => currentAttempt + 1),
+    loading: !current && data === undefined,
+    retry,
   }
 }

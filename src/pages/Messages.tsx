@@ -80,7 +80,7 @@ export function Messages() {
               return (
                 <Link
                   key={conversation.id}
-                  to={`/chat/${conversation.id}`}
+                  to={`/demo/chat/${conversation.id}`}
                   className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm"
                 >
                   <div className="relative shrink-0">

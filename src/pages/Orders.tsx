@@ -57,7 +57,7 @@ function OrderCard({ order, userId, refresh }: { order: Order; userId: string; r
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [reviewing, setReviewing] = useState(false)
-  const [rating, setRating] = useState(5)
+  const [rating, setRating] = useState(0)
   const [content, setContent] = useState('')
 
   async function submit(action: () => Promise<void>) {
@@ -76,6 +76,10 @@ function OrderCard({ order, userId, refresh }: { order: Order; userId: string; r
 
   function submitReview(event: FormEvent) {
     event.preventDefault()
+    if (!rating) {
+      setError('请选择星级')
+      return
+    }
     if (!content.trim()) {
       setError('请填写评价内容')
       return
@@ -116,17 +120,27 @@ function OrderCard({ order, userId, refresh }: { order: Order; userId: string; r
         order.reviewed ? <p className="text-sm font-medium text-emerald-700">已评价</p> :
           reviewing ? (
             <form onSubmit={submitReview} className="space-y-2 rounded-xl bg-neutral-50 p-3">
-              <label className="flex items-center gap-2 text-sm">
-                评分
-                <select value={rating} onChange={(event) => setRating(Number(event.target.value))} className="rounded-lg border border-neutral-200 bg-white p-2">
-                  {[5, 4, 3, 2, 1].map((score) => <option key={score} value={score}>{score} 分</option>)}
-                </select>
-              </label>
+              <fieldset disabled={busy}>
+                <legend className="mb-1 text-sm font-medium">星级评分</legend>
+                <div className="flex gap-1">
+                  {[1, 2, 3, 4, 5].map((score) => (
+                    <label key={score} className="cursor-pointer" title={score + ' 星'}>
+                      <input type="radio" name={'rating-' + order.id} value={score} checked={rating === score}
+                        onChange={() => setRating(score)} required className="peer sr-only" />
+                      <span className="sr-only">{score} 星</span>
+                      <span aria-hidden="true" className={'flex size-10 items-center justify-center rounded-lg text-2xl transition hover:bg-amber-100 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-700 ' +
+                        (score <= rating ? 'text-amber-700' : 'text-neutral-500')}>
+                        {score <= rating ? '★' : '☆'}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <textarea aria-label="评价内容" required maxLength={500} rows={3} value={content}
                 onChange={(event) => setContent(event.target.value)} placeholder="写下你的交易体验"
                 className="w-full rounded-lg border border-neutral-200 bg-white p-2 text-sm" />
               <div className="flex gap-2">
-                <button className={mainButton} disabled={busy}>提交评价</button>
+                <button className={mainButton} disabled={busy || !rating}>提交评价</button>
                 <button type="button" className={lightButton} disabled={busy} onClick={() => setReviewing(false)}>取消</button>
               </div>
             </form>

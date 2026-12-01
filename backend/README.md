@@ -1,6 +1,6 @@
 # 闲置换换后端
 
-当前版本提供账户注册、登录、当前用户、退出、商品列表与搜索、详情、发布和本人商品列表。接口字段以《第一批接口对接稿》为依据。
+后端使用 Express 提供账户、商品、订单、聊天和评价接口。SQLite 保存这些业务数据。启动时自动为现有数据库添加新表。
 
 ## 本地启动
 
@@ -26,6 +26,20 @@ npm.cmd start
 | `POST /api/items` | 登录后通过表单发布商品并上传图片 |
 | `GET /api/me/items` | 返回登录账号发布的商品 |
 | `GET /api/media/:filename` | 读取已上传的商品图片 |
+| `PATCH /api/items/:id/price` | 卖家提交整数分 `priceCents`，商品在售时可修改价格 |
+| `GET /api/orders` | 返回当前用户参与的订单及锁定价格 |
+| `POST /api/orders` | 用 `itemId` 与 `expectedPriceCents` 创建单件商品订单 |
+| `POST /api/orders/:id/confirm` | 确认一方已交接，双方确认后完成 |
+| `POST /api/orders/:id/cancel` | 取消未完成订单，保留记录并释放商品 |
+| `GET /api/chats` | 返回当前账户的会话及各会话未读数 |
+| `POST /api/chats` | 用 `itemId` 开启或打开与卖家的会话 |
+| `GET /api/chats/:id` | 参与者查看会话及消息历史 |
+| `POST /api/chats/:id/messages` | 参与者提交 `text`，最多 1000 个字符 |
+| `POST /api/chats/:id/read` | 参与者用 `messageId` 标记已读位置 |
+| `GET /api/chat/events` | 已登录用户接收服务端事件，触发会话更新 |
+| `GET /api/chat/unread` | 返回当前用户总未读数 |
+| `POST /api/orders/:id/reviews` | 完成后每方一次，提交 `rating`（整数 1–5）和 `content`（最多 500 字符） |
+| `GET /api/profiles/:id` | 返回用户名与收到的评价 |
 
 注册用户名可使用 2–24 个字母、数字、下划线或连字符，密码可使用 8–128 个字符。密码存储为带盐哈希。商品价格以元收发，数据库存整数分。
 
@@ -45,6 +59,18 @@ node -e "const { DatabaseSync } = require('node:sqlite'); const db = new Databas
 
 `price_cents` 的单位是分。`seller_id` 对应 `users` 表的 `id`。`images_json` 保存图片访问地址，原文件在数据库同级的 `uploads/`。
 
+## 已完成订单分析字段
+
+按以下字段取数供组员做三小时购物篮分析。时间字段为 Unix 毫秒时间戳，购物篮按同一买家的下单时间分组。
+
+```sql
+SELECT o.id AS order_id, o.buyer_id, o.item_id, i.category AS item_category,
+       o.created_at AS ordered_at_ms, o.completed_at AS completed_at_ms, o.price_cents
+FROM orders o JOIN items i ON i.id = o.item_id
+WHERE o.status = 'completed'
+ORDER BY o.buyer_id, o.created_at, o.id;
+```
+
 ## 验证
 
 ```powershell
@@ -52,4 +78,4 @@ npm.cmd run typecheck
 npm.cmd test
 ```
 
-测试使用真实 HTTP 和临时 SQLite。覆盖登录会话、发布权限、商品归属、搜索、图片大小与格式校验，以及服务重启后的商品和图片读取。
+测试使用真实 HTTP 和临时 SQLite。覆盖登录、发布权限、商品归属、搜索、图片校验、竞争下单、价格锁定、取消释放、双确认、聊天权限与实时通知、买卖双方评价。

@@ -5,7 +5,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { Router } from 'express'
 import multer from 'multer'
 import { requireUser } from './auth.ts'
-import { sendError } from './http.ts'
+import { inTransaction } from './db.ts'
+import { ApiError, sendError } from './http.ts'
 
 const categoryCovers = { life: '🏠', digital: '📱', study: '📚', other: '📦' }
 const conditions = new Set(['new', 'like-new', 'good', 'fair'])
@@ -94,6 +95,7 @@ function isJpegPhoto({ mimetype, buffer }: Express.Multer.File) {
 export function createItemsRouter(db: DatabaseSync, uploadsDirectory: string) {
   const router = Router()
   const findById = db.prepare(`${selectItems} WHERE i.id = ?`)
+  const updatePrice = db.prepare('UPDATE items SET price_cents = ? WHERE id = ?')
   const findBySeller = db.prepare(`${selectItems} WHERE i.seller_id = ? ${newestFirst}`)
   const searchItems = db.prepare(`
     ${selectItems}
@@ -125,6 +127,24 @@ export function createItemsRouter(db: DatabaseSync, uploadsDirectory: string) {
     const row = findById.get(req.params.id) as unknown as ItemRow | undefined
     if (!row) return sendError(res, 404, 'ITEM_NOT_FOUND', '找不到该商品')
     res.json(toItem(row))
+  })
+
+  router.patch('/items/:id/price', (req, res) => {
+    const user = requireUser(db, req, res)
+    if (!user) return
+    const priceCents: unknown = req.body?.priceCents
+    if (typeof priceCents !== 'number' || !Number.isSafeInteger(priceCents) || priceCents <= 0) {
+      throw new ApiError(400, 'INVALID_PRICE', '请填写有效的商品价格')
+    }
+    const item = inTransaction(db, () => {
+      const row = findById.get(req.params.id) as unknown as ItemRow | undefined
+      if (!row) throw new ApiError(404, 'ITEM_NOT_FOUND', '找不到该商品')
+      if (row.sellerId !== user.id) throw new ApiError(403, 'FORBIDDEN', '只有卖家可以修改价格')
+      if (row.status !== 'available') throw new ApiError(409, 'PRICE_LOCKED', '商品在售时才能改价')
+      updatePrice.run(priceCents, row.id)
+      return toItem({ ...row, priceCents })
+    })
+    res.json(item)
   })
 
   router.get('/media/:filename', (req, res, next) => {

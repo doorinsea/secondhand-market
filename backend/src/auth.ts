@@ -46,7 +46,7 @@ function requestTokenHash(req: Request) {
   return match ? tokenHash(match[1]) : null
 }
 
-export function requireUser(db: DatabaseSync, req: Request, res: Response): User | null {
+export function sessionUser(db: DatabaseSync, req: Request): User | null {
   const hash = requestTokenHash(req)
   const user = hash && db.prepare(`
     SELECT users.id, users.username
@@ -54,6 +54,11 @@ export function requireUser(db: DatabaseSync, req: Request, res: Response): User
     WHERE sessions.token_hash = ? AND sessions.expires_at > ?
   `).get(hash, Date.now()) as User | undefined
 
+  return user || null
+}
+
+export function requireUser(db: DatabaseSync, req: Request, res: Response): User | null {
+  const user = sessionUser(db, req)
   if (user) return user
   sendError(res, 401, 'AUTH_REQUIRED', '请先登录')
   return null

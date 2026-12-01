@@ -4,19 +4,25 @@ import type { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { createAuthRouter } from './auth.ts'
 import { initializeDatabase } from './db.ts'
-import { sendError } from './http.ts'
+import { ApiError, sendError } from './http.ts'
 import { createItemsRouter } from './items.ts'
+import { createOrdersRouter } from './orders.ts'
+import { createChatsRouter } from './chats.ts'
+import { createReviewsRouter } from './reviews.ts'
 
 export function createApp(db: DatabaseSync, uploadsDirectory = fileURLToPath(new URL('../data/uploads', import.meta.url))) {
   initializeDatabase(db)
   const app = express()
   app.disable('x-powered-by')
   app.use('/api/auth', express.json({ limit: '16kb' }), createAuthRouter(db))
+  app.use(['/api/orders', '/api/chats', '/api/chat', '/api/profiles'], express.json({ limit: '16kb' }))
+  app.use('/api', createOrdersRouter(db), createChatsRouter(db), createReviewsRouter(db))
   app.use('/api', express.json({ limit: '10mb' }), createItemsRouter(db, uploadsDirectory))
   app.use((_req, res) => sendError(res, 404, 'NOT_FOUND', '该接口不存在'))
 
   const handleError: ErrorRequestHandler = (error, _req, res, next) => {
     if (res.headersSent) return next(error)
+    if (error instanceof ApiError) return sendError(res, error.status, error.code, error.message)
     if (error.status === 413) return sendError(res, 413, 'PAYLOAD_TOO_LARGE', '提交内容过大')
     if (error.status === 400 || error.status === 415) {
       return sendError(res, error.status, 'INVALID_BODY', '请求需要使用受支持的 JSON 格式')

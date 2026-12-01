@@ -9,7 +9,7 @@ export class ProductError extends Error {
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch('/api' + path, { ...options, credentials: 'same-origin' })
   if (response.ok) return response.json()
 
@@ -17,7 +17,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const message: unknown = payload?.error?.message
   throw new ProductError(
     response.status,
-    typeof message === 'string' ? message : '暂时无法连接商品服务，请稍后重试。',
+    typeof message === 'string' ? message : '暂时无法连接服务，请稍后重试。',
   )
 }
 
@@ -45,5 +45,5 @@ export const productApi = {
 }
 
 export function productErrorMessage(error: unknown) {
-  return error instanceof ProductError ? error.message : '暂时无法连接商品服务，请稍后重试。'
+  return error instanceof ProductError ? error.message : '暂时无法连接服务，请稍后重试。'
 }

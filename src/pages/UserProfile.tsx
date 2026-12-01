@@ -78,7 +78,7 @@ export function UserProfile() {
     }
     try {
       const conversation = await chatApi.ensure(target.id)
-      navigate(`/chat/${conversation.id}`)
+      navigate(`/demo/chat/${conversation.id}`)
     } catch {
       show('暂时无法发起对话')
     }

@@ -3,7 +3,7 @@ import { BottomNav } from './BottomNav'
 
 export function Layout() {
   const { pathname } = useLocation()
-  const hideNav = pathname.startsWith('/item/') || pathname.startsWith('/demo/item/') || pathname.startsWith('/chat/')
+  const hideNav = pathname.startsWith('/item/') || pathname.startsWith('/demo/item/') || pathname.startsWith('/chat/') || pathname.startsWith('/demo/chat/')
     || pathname === '/login' || pathname === '/register'
 
   return (

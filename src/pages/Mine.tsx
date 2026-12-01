@@ -14,7 +14,7 @@ export function Mine() {
       <header className="bg-gradient-to-b from-brand to-[#ffe95c] px-4 pb-8 pt-[calc(env(safe-area-inset-top)+1rem)]">
         <h1 className="text-lg font-extrabold">我的</h1>
       </header>
-      {user ? <SignedInMine key={user.id} username={user.username} /> : (
+      {user ? <SignedInMine key={user.id} userId={user.id} username={user.username} /> : (
         <section className="relative mx-4 -mt-5 rounded-2xl bg-white p-5 shadow-sm">
           {loading ? (
             <p role="status" className="text-sm text-neutral-600">正在检查登录状态…</p>
@@ -34,7 +34,7 @@ export function Mine() {
   )
 }
 
-function SignedInMine({ username }: { username: string }) {
+function SignedInMine({ userId, username }: { userId: string; username: string }) {
   const { logout } = useAuth()
   const { data: items = [], loading, error, retry } = useProductQuery(productApi.mine)
   const [loggingOut, setLoggingOut] = useState(false)
@@ -72,6 +72,11 @@ function SignedInMine({ username }: { username: string }) {
         </button>
       </section>
       {logoutError && <p role="alert" className="mt-2 rounded-xl bg-red-50 p-3 text-sm text-red-800">{logoutError}</p>}
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link to="/orders" className="rounded-full bg-white px-4 py-2 text-sm font-semibold shadow-sm">我的订单</Link>
+        <Link to={'/user/' + userId} className="rounded-full bg-white px-4 py-2 text-sm font-semibold shadow-sm">收到的评价</Link>
+      </div>
 
       <section className="mt-4" aria-labelledby="my-products">
         <div className="mb-2 flex items-center justify-between">

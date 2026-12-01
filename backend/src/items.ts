@@ -1,12 +1,21 @@
 import { randomUUID } from 'node:crypto'
+import { mkdir, open, unlink } from 'node:fs/promises'
+import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { Router } from 'express'
+import multer from 'multer'
 import { requireUser } from './auth.ts'
 import { sendError } from './http.ts'
 
 const categoryCovers = { life: '🏠', digital: '📱', study: '📚', other: '📦' }
 const conditions = new Set(['new', 'like-new', 'good', 'fair'])
 const imagePattern = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/
+const imageFilename = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.jpg$/
+const maxImages = 9
+const readPhotos = multer({
+  storage: multer.memoryStorage(),
+  limits: { files: maxImages, fileSize: 1024 * 1024, fields: 7, fieldSize: 4096, parts: 17 },
+}).array('images', maxImages)
 
 interface ItemRow {
   id: string
@@ -54,7 +63,7 @@ function isJpegDataUrl(value: unknown): value is string {
 }
 
 function readItem(fields: Record<string, unknown>) {
-  const { title, description, price, category, condition, images, cover, contact } = fields
+  const { title, description, price, category, condition, cover, contact } = fields
   const cleanTitle = typeof title === 'string' ? title.trim() : ''
   if (cleanTitle.length < 1 || cleanTitle.length > 40) return null
   if (typeof description !== 'string' || description.trim().length > 500) return null
@@ -62,7 +71,6 @@ function readItem(fields: Record<string, unknown>) {
   if (typeof price !== 'number' || price <= 0) return null
   const priceCents = Math.round(price * 100)
   if (!Number.isSafeInteger(priceCents) || priceCents / 100 !== price) return null
-  if (!Array.isArray(images) || images.length > 9 || !images.every(isJpegDataUrl)) return null
   if (cover !== undefined && (typeof cover !== 'string' || cover.length > 16)) return null
   if (contact !== undefined && (typeof contact !== 'string' || contact.length > 40)) return null
 
@@ -72,13 +80,18 @@ function readItem(fields: Record<string, unknown>) {
     priceCents,
     category,
     condition,
-    images,
     cover: cover?.trim() || categoryCovers[category],
     contact: contact?.trim() || null,
   }
 }
 
-export function createItemsRouter(db: DatabaseSync) {
+function isJpegPhoto({ mimetype, buffer }: Express.Multer.File) {
+  return mimetype === 'image/jpeg' && buffer.length > 4 &&
+    buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff &&
+    buffer.at(-2) === 0xff && buffer.at(-1) === 0xd9
+}
+
+export function createItemsRouter(db: DatabaseSync, uploadsDirectory: string) {
   const router = Router()
   const findById = db.prepare(`${selectItems} WHERE i.id = ?`)
   const findBySeller = db.prepare(`${selectItems} WHERE i.seller_id = ? ${newestFirst}`)
@@ -114,16 +127,76 @@ export function createItemsRouter(db: DatabaseSync) {
     res.json(toItem(row))
   })
 
-  router.post('/items', (req, res) => {
+  router.get('/media/:filename', (req, res, next) => {
+    const { filename } = req.params
+    if (!imageFilename.test(filename)) return next()
+    res.sendFile(filename, {
+      root: uploadsDirectory,
+      headers: { 'X-Content-Type-Options': 'nosniff' },
+    }, (error) => {
+      if (!error) return
+      if ('status' in error && error.status === 404) return next()
+      next(error)
+    })
+  })
+
+  router.post('/items', async (req, res) => {
     const seller = requireUser(db, req, res)
     if (!seller) return
-    const item = readItem(req.body ?? {})
+
+    const multipart = Boolean(req.is('multipart/form-data'))
+    if (multipart) {
+      try {
+        await new Promise<void>((resolve, reject) => {
+          readPhotos(req, res, (error) => error ? reject(error) : resolve())
+        })
+      } catch (error) {
+        if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+          return sendError(res, 413, 'IMAGE_TOO_LARGE', '每张图片须小于 1 MiB')
+        }
+        return sendError(res, 400, 'INVALID_UPLOAD', '最多可上传 9 张图片，请检查提交内容')
+      }
+    }
+
+    const fields = req.body ?? {}
+    const price = multipart && typeof fields.price === 'string' && /^\d+(?:\.\d{1,2})?$/.test(fields.price)
+      ? Number(fields.price)
+      : fields.price
+    const item = readItem({ ...fields, price })
     if (!item) return sendError(res, 400, 'INVALID_ITEM', '请检查标题、描述、价格、分类、成色、图片或联系方式')
 
+    const photos = multipart ? (req.files as Express.Multer.File[] | undefined) ?? [] : []
+    const images: unknown = multipart ? [] : fields.images
+    if (!Array.isArray(images) || images.length > maxImages ||
+      !images.every(isJpegDataUrl) || !photos.every(isJpegPhoto)) {
+      return sendError(res, 400, 'INVALID_IMAGE', '只支持 JPEG 图片')
+    }
+
     const id = randomUUID()
-    const createdAt = Date.now()
-    insertItem.run(id, seller.id, item.title, item.description, item.priceCents,
-      item.category, item.condition, JSON.stringify(item.images), item.cover, item.contact, createdAt)
+    const writtenFiles: string[] = []
+    try {
+      if (photos.length) await mkdir(uploadsDirectory, { recursive: true })
+      for (const photo of photos) {
+        const filename = randomUUID() + '.jpg'
+        const path = join(uploadsDirectory, filename)
+        const file = await open(path, 'wx')
+        writtenFiles.push(path)
+        try {
+          await file.writeFile(photo.buffer)
+        } finally {
+          await file.close()
+        }
+        images.push('/api/media/' + filename)
+      }
+      insertItem.run(id, seller.id, item.title, item.description, item.priceCents,
+        item.category, item.condition, JSON.stringify(images), item.cover, item.contact, Date.now())
+    } catch (error) {
+      const cleanup = await Promise.allSettled(writtenFiles.map((path) => unlink(path)))
+      for (const result of cleanup) {
+        if (result.status === 'rejected') console.error(result.reason)
+      }
+      throw error
+    }
     const row = findById.get(id) as unknown as ItemRow
     res.status(201).location(`/api/items/${id}`).json(toItem(row))
   })

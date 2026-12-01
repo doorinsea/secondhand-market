@@ -155,7 +155,7 @@ export function UserProfile() {
           ) : (
             <div className="grid grid-cols-2 gap-3">
               {selling.map((item) => (
-                <ItemCard key={item.id} item={item} />
+                <ItemCard key={item.id} item={item} demo />
               ))}
             </div>
           )}

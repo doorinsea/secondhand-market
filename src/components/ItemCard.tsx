@@ -1,15 +1,15 @@
 import { Link } from 'react-router-dom'
-import { categoryMeta, CONDITION_LABEL, type Item } from '../types'
+import { categoryMeta, CONDITION_LABEL, ITEM_STATUS_LABEL, type Item } from '../types'
 import { formatPrice } from '../utils'
 
-export function ItemCard({ item }: { item: Item }) {
+export function ItemCard({ item, demo = false }: { item: Item; demo?: boolean }) {
   const meta = categoryMeta(item.category)
   const cover = item.images[0]
   const sold = item.status === 'sold'
 
   return (
     <Link
-      to={`/item/${item.id}`}
+      to={`${demo ? '/demo' : ''}/item/${item.id}`}
       className="group block overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/[0.03] transition active:scale-[0.98]"
     >
       <div className={`relative aspect-square w-full bg-gradient-to-br ${meta.gradient}`}>
@@ -64,7 +64,7 @@ export function ItemCard({ item }: { item: Item }) {
             {formatPrice(item.price)}
           </span>
           <span className="shrink-0 text-[10px] text-neutral-400">
-            {sold ? '已售出' : `${item.likes} 人想要`}
+            {demo && !sold ? `${item.likes} 人想要` : ITEM_STATUS_LABEL[item.status]}
           </span>
         </div>
       </div>

@@ -129,7 +129,7 @@ export function Chat() {
 
       {item && (
         <Link
-          to={`/item/${item.id}`}
+          to={`/demo/item/${item.id}`}
           className="mx-3 mt-3 flex items-center gap-3 rounded-2xl bg-white p-2.5 shadow-sm"
         >
           <span

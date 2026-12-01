@@ -34,10 +34,11 @@ export const CONDITION_LABEL: Record<Condition, string> = {
   fair: '明显使用',
 }
 
-export type ItemStatus = 'available' | 'sold'
+export type ItemStatus = 'available' | 'reserved' | 'sold'
 
 export const ITEM_STATUS_LABEL: Record<ItemStatus, string> = {
   available: '在售',
+  reserved: '交易中',
   sold: '已售出',
 }
 
@@ -48,7 +49,7 @@ export interface Item {
   price: number
   category: Category
   condition: Condition
-  /** 用户上传的图片，data URL 形式；为空时用 cover 表情占位 */
+  /** 图片地址。为空时用 cover 表情占位。 */
   images: string[]
   /** 没有图片时展示的封面表情 */
   cover: string

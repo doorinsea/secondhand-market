@@ -1,17 +1,18 @@
 import express from 'express'
 import type { ErrorRequestHandler } from 'express'
 import type { DatabaseSync } from 'node:sqlite'
+import { fileURLToPath } from 'node:url'
 import { createAuthRouter } from './auth.ts'
 import { initializeDatabase } from './db.ts'
 import { sendError } from './http.ts'
 import { createItemsRouter } from './items.ts'
 
-export function createApp(db: DatabaseSync) {
+export function createApp(db: DatabaseSync, uploadsDirectory = fileURLToPath(new URL('../data/uploads', import.meta.url))) {
   initializeDatabase(db)
   const app = express()
   app.disable('x-powered-by')
   app.use('/api/auth', express.json({ limit: '16kb' }), createAuthRouter(db))
-  app.use('/api', express.json({ limit: '10mb' }), createItemsRouter(db))
+  app.use('/api', express.json({ limit: '10mb' }), createItemsRouter(db, uploadsDirectory))
   app.use((_req, res) => sendError(res, 404, 'NOT_FOUND', '该接口不存在'))
 
   const handleError: ErrorRequestHandler = (error, _req, res, next) => {

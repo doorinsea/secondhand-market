@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, rmdir } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, rmdir } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -7,9 +7,9 @@ import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { createApp } from '../src/app.ts'
 
-async function serve(dbFile: string) {
+async function serve(dbFile: string, uploadsDirectory?: string) {
   const db = new DatabaseSync(dbFile)
-  const server = createServer(createApp(db))
+  const server = createServer(createApp(db, uploadsDirectory))
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
     server.listen(0, '127.0.0.1', resolve)
@@ -19,12 +19,12 @@ async function serve(dbFile: string) {
   return {
     request(path: string, method = 'GET', body?: object, cookie?: string) {
       const headers = new Headers()
-      if (body) headers.set('Content-Type', 'application/json')
+      if (body && !(body instanceof FormData)) headers.set('Content-Type', 'application/json')
       if (cookie) headers.set('Cookie', cookie)
       return fetch(`http://127.0.0.1:${address.port}${path}`, {
         method,
         headers,
-        body: body ? JSON.stringify(body) : undefined,
+        body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
       })
     },
     async close() {
@@ -124,4 +124,65 @@ test('publishes an item for the signed-in seller and finds it after reopening SQ
   assert.deepEqual(await (await api.request('/api/items?q=' + encodeURIComponent('%'))).json(), [])
   assert.deepEqual(await (await api.request('/api/items/' + item.id)).json(), item)
   assert.equal((await api.request('/api/items/missing')).status, 404)
+})
+
+test('uploads item photos to disk and serves them after restart', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'secondhand-market-images-test-'))
+  const database = join(dir, 'market.sqlite')
+  const uploads = join(dir, 'uploads')
+  let api: RunningApi | undefined = await serve(database, uploads)
+  t.after(async () => {
+    await api?.close()
+    const files = await readdir(uploads).catch((error) => {
+      if (error.code === 'ENOENT') return null
+      throw error
+    })
+    if (files) {
+      for (const file of files) await rm(join(uploads, file))
+      await rmdir(uploads)
+    }
+    await rm(database, { force: true })
+    await rmdir(dir)
+  })
+
+  const jpeg = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xd9)
+  function form(image: Uint8Array<ArrayBuffer>, price = '0.01') {
+    const body = new FormData()
+    body.set('title', paper.title)
+    body.set('description', paper.description)
+    body.set('price', price)
+    body.set('category', paper.category)
+    body.set('condition', paper.condition)
+    body.append('images', new Blob([image], { type: 'image/jpeg' }), 'paper.jpg')
+    return body
+  }
+
+  assert.equal((await api.request('/api/items', 'POST', form(jpeg))).status, 401)
+  assert.equal((await api.request('/api/auth/register', 'POST', seller)).status, 201)
+  const cookie = await signIn(api)
+  const created = await api.request('/api/items', 'POST', form(jpeg), cookie)
+  assert.equal(created.status, 201)
+  const item = await created.json()
+  assert.equal(item.images.length, 1)
+  const url: string = item.images[0]
+  assert.match(url, /^\/api\/media\/[a-f0-9-]+\.jpg$/)
+  const filename = url.split('/').at(-1)!
+  assert.deepEqual(await readFile(join(uploads, filename)), Buffer.from(jpeg))
+
+  assert.equal((await api.request('/api/items', 'POST', form(Uint8Array.of(1)), cookie)).status, 400)
+  assert.equal((await api.request('/api/items', 'POST', form(new Uint8Array(1024 * 1024 + 1)), cookie)).status, 413)
+  assert.equal((await api.request('/api/items', 'POST', form(jpeg, '0.001'), cookie)).status, 400)
+  assert.deepEqual(await readdir(uploads), [filename])
+  assert.deepEqual(await (await api.request('/api/items')).json(), [item])
+
+  await api.close()
+  api = undefined
+  api = await serve(database, uploads)
+  assert.deepEqual(await (await api.request('/api/items/' + item.id)).json(), item)
+  const image = await api.request(url)
+  assert.equal(image.status, 200)
+  assert.equal(image.headers.get('Content-Type'), 'image/jpeg')
+  assert.equal(image.headers.get('X-Content-Type-Options'), 'nosniff')
+  assert.deepEqual(new Uint8Array(await image.arrayBuffer()), jpeg)
+  assert.equal((await api.request('/api/media/market.sqlite')).status, 404)
 })

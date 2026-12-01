@@ -1,48 +1,46 @@
-# 闲置换换 · 二手交易平台前端
+# 闲置换换 · 校园二手交易平台
 
-一个可以直接跑起来的最小可用版本（MVP），参考闲鱼的信息架构：**浏览购买 → 商品详情 → 联系卖家 → 发布出售 → 个人主页**。
+登录后可以发布校园闲置。其他用户可以按关键词和分类浏览商品并查看详情。
 
 技术栈：React 19 + Vite 7 + TypeScript + Tailwind CSS 4 + React Router 7。
 
 ## 启动
 
-### 体验注册和登录
+### 启动前端和后端
 
-使用 Node.js 24，从项目根目录打开两个 PowerShell 窗口。第一个窗口启动账户 API：
+使用 Node.js 24，从项目根目录打开两个 PowerShell 窗口。在第一个窗口安装依赖并启动后端。
 
 ```powershell
 npm.cmd --prefix backend ci
 npm.cmd --prefix backend start
 ```
 
-第二个窗口启动前端：
+在第二个窗口安装依赖并启动前端。
 
 ```powershell
 npm.cmd ci
 npm.cmd run dev -- --host 127.0.0.1
 ```
 
-打开终端显示的地址，点击「我的」进入注册或登录。注册成功后使用刚创建的账号登录。「我的」显示用户名并提供退出入口。账户数据库默认为 `backend/data/market.sqlite`，保留该文件即可在重启后继续使用原账号。密码以带盐哈希保存。
+用浏览器打开终端显示的地址，默认是 [http://127.0.0.1:5173](http://127.0.0.1:5173)。前端会将 `/api` 请求转给本机 3001 端口。
 
-账户请求由 Vite 代理到本机 3001 端口。商品、聊天和评价仍为浏览器演示数据。在静态预览模式中使用账户功能需要额外配置 `/api` 代理。
+### 注册、发布和验证
 
-### 前端演示启动
+1. 从「我的」进入注册，注册后用刚创建的账号登录。
+2. 打开「发布」，填写商品标题、分类和价格。可选择最多 9 张图片，第一张用作封面。发布成功会回到首页。
+3. 在首页按关键词和分类查找，点击卡片查看详情。在「我的 → 我的发布」检查商品归属。
+4. 用 Chrome 无痕窗口打开同一个地址，搜索刚发布的商品。重启后端再刷新，核对商品和图片仍能打开。
 
-```bash
-cd secondhand-market
-npm install
-npm run dev
-```
+账户和商品默认保存在 `backend/data/market.sqlite`。上传文件保存在 `backend/data/uploads/`，数据库保存图片访问地址。备份或迁移时保留两者。以前在演示页面发布、只保存在浏览器里的商品，可以用新发布页重新发布。
 
-打开 http://localhost:5173
+可用只读查询查看 `items` 表中的全部商品字段。命令见 [后端说明](backend/README.md#查看商品数据)。
 
-### Windows 一键预览（构建版，不需要 npm run dev）
+### Windows 构建版预览
 
-- 双击项目根目录的 `打开预览.cmd`：会自动检查 `dist/`、启动本地服务并打开浏览器。
-- 或者在 Windows 终端里执行：
+- 先启动后端，再从项目根目录运行 `npm.cmd run build`，然后双击 `打开预览.cmd`。
+- 也可以从项目根目录执行下面的命令打开构建预览。
 
 ```bat
-cd secondhand-market
 node serve.mjs --open
 ```
 
@@ -63,14 +61,14 @@ npm run preview
 | 路由 | 页面 | 说明 |
 | --- | --- | --- |
 | `/` | 首页（购买流） | 搜索、分类筛选（全部 / 生活 / 数码 / 学习 / 其他）、双列商品流、已售出盖章 |
-| `/item/:id` | 商品详情 | 图片、价格、描述、成色、分类、卖家信用、联系方式、联系卖家 |
-| `/messages` | 消息列表 | 买家和卖家的全部会话，未读红点 |
-| `/chat/:id` | 聊天页 | 完整对话、商品上下文卡片、快捷话术、发送消息 |
-| `/user/:id` | 个人主页 | 信用等级、交易统计、在售商品、买家评价 |
-| `/publish` | 发布（出售流） | 选图（本地压缩到 900px）、标题、描述、分类、价格、成色、可选联系方式 |
-| `/mine` | 我的 | 我发布的商品、标记售出 / 重新上架、删除、消息入口 |
+| `/item/:id` | 商品详情 | 图片、价格、描述、成色、状态、卖家用户名及选填的联系方式 |
+| `/messages` | 消息列表（演示） | 会话及未读数 |
+| `/chat/:id` | 聊天页（演示） | 消息、商品卡片及快捷话术 |
+| `/user/:id` | 个人主页（演示） | 信用等级、交易统计、在售商品、买家评价 |
+| `/publish` | 发布 | 登录后填写商品信息，选传图片 |
+| `/mine` | 我的 | 登录、注册、退出、查看本人发布的商品 |
 
-底部导航：首页 / 消息 / 发布 / 我的。商品详情页和聊天页隐藏导航，改为自己的底部操作栏。
+底部导航包含首页、消息、发布和我的。下面的截图来自初始演示版。
 
 ## 预览
 
@@ -95,15 +93,16 @@ npm run preview
 ```
 src/
 ├── api/
-│   ├── index.ts        # 前后端唯一契约层（ItemApi / ChatApi / SellerApi）
+│   ├── auth.ts         # 账户 API
+│   ├── products.ts     # 商品和图片 API
+│   ├── index.ts        # 演示页面接口
 │   └── mock.ts         # localStorage 的 mock 实现
 ├── components/         # Layout / BottomNav / ItemCard / CategoryTabs / Toast
 ├── data/
 │   ├── seed.ts         # 13 件演示商品（含 2 件已售出、1 件“我”发布的）
-│   ├── sellers.ts      # 13 个卖家资料 + 15 条买家评价
-│   └── chat.ts         # 3 条演示会话
+│   └── sellers.ts      # 13 个卖家资料 + 15 条买家评价
 ├── pages/              # Home / ItemDetail / Messages / Chat / UserProfile / Publish / Mine
-├── store/ItemsContext.tsx  # 全局商品状态
+├── store/              # 登录状态、商品请求、演示商品
 ├── types.ts            # 类型、分类/成色常量、信用等级计算
 ├── utils.ts            # 时间、价格格式化
 ├── App.tsx
@@ -111,9 +110,9 @@ src/
 └── index.css           # Tailwind 入口 + 主题色
 ```
 
-## 给后端同学的接口契约
+## 前后端接口
 
-所有页面只依赖 `src/api/index.ts` 里的三个接口，**页面代码不直接碰数据源**。
+已运行的账户、商品和图片接口见 [后端说明](backend/README.md)。以下保留前端演示接口和后续 REST 设计草案。
 
 ```ts
 interface ItemApi {
@@ -122,7 +121,7 @@ interface ItemApi {
   create(input: CreateItemInput): Promise<Item>
   remove(id: string): Promise<void>
   like(id: string): Promise<Item | undefined>
-  updateStatus(id: string, status: 'available' | 'sold'): Promise<Item | undefined>
+  updateStatus(id: string, status: ItemStatus): Promise<Item | undefined>
 }
 
 interface ChatApi {
@@ -166,7 +165,7 @@ interface SellerApi {
 ```ts
 type Category = 'life' | 'digital' | 'study' | 'other'
 type Condition = 'new' | 'like-new' | 'good' | 'fair'
-type ItemStatus = 'available' | 'sold'
+type ItemStatus = 'available' | 'reserved' | 'sold'
 
 interface Item {
   id: string
@@ -175,13 +174,13 @@ interface Item {
   price: number            // 元，最多两位小数
   category: Category       // 生活 / 数码 / 学习 / 其他
   condition: Condition     // 全新 / 几乎全新 / 轻微使用 / 明显使用
-  images: string[]         // 图片 URL 数组；MVP 里是 data URL
+  images: string[]         // 图片访问地址，旧记录和演示仍可使用 data URL
   cover: string            // 无图时的封面表情占位
   seller: string
   sellerId: string
   sellerAvatar: string
   likes: number            // 想要人数
-  status: ItemStatus       // available 在售 / sold 已售出
+  status: ItemStatus       // available 在售 / reserved 交易中 / sold 已售出
   contact?: string         // 发布时可选填的外部联系方式
   createdAt: number        // 毫秒时间戳
 }
@@ -223,30 +222,11 @@ interface Message { /* conversationId、fromId、text、createdAt */ }
 | 信誉良好 | 信用分 ≥ 70 |
 | 新人 | 其余 |
 
-“我”的统计会根据已售出商品数量和买家返评实时计算：在「我的」里把商品标记售出，再点「模拟买家评价」提交一条评价，个人主页的信用分和等级会立即变化。
+信用规则当前用于演示主页。消息列表初始为空。手动建立的演示会话、样例商品和评价使用浏览器本地存储，演示聊天仍会模拟自动回复。
 
-### 接真实后端的方式
+## 当前进度
 
-1. 在 `src/api/index.ts` 里加一个 http 实现，按三个接口的签名逐个实现；
-2. 把文件末尾的三个导出从 mock 换成 http 实现；
-3. 删除 `simulateReply` 的调用（`src/pages/Chat.tsx`），换成真实的 WebSocket / 轮询收消息；
-4. 图片上传目前是前端压缩成 data URL，接后端时改成先调上传接口拿 URL，再放进 `images`。
-
-## 当前数据说明
-
-- 商品存在 `localStorage` 的 `secondhand.items.v2`，会话在 `secondhand.conversations.v1`，消息在 `secondhand.messages.v1`，买家返评在 `secondhand.reviews.v1`。
-- 首次打开会写入 13 件 seed 商品、3 条演示会话和对应消息。
-- 想重置数据：浏览器控制台执行 `localStorage.clear()` 后刷新。
-
-### 演示模式
-
-聊天页发送消息后，会等约 0.9 秒模拟对方自动回复（按关键词匹配价格、包邮、交易方式等话术）。页面顶部有「演示模式」标注，接真实后端后删掉 `simulateReply` 即可。
-
-## 已实现 / 未实现
-
-已实现：分类浏览、搜索、商品详情、发布（多图 + 压缩 + 可选联系方式）、删除、想要 +1、标记售出 / 重新上架、已售出盖章、站内私信（会话列表 / 聊天页 / 快捷话术 / 未读红点）、个人主页（信用等级 / 统计 / 在售 / 评价）、售出 → 模拟买家返评 → 信用分实时更新、空状态、加载态、错误态、移动端适配。
-
-账户功能已接入：注册、登录、退出及恢复会话。待接入：前端商品的真实读写、图片上传到服务端、真实即时通讯、订单、买卖双方评价。
+已接入注册、登录、退出、恢复会话、商品浏览、搜索、分类、详情、发布、图片上传和本人商品列表。即时通讯、订单、买卖双方评价待接入。
 
 ## 关于“逆向参考”
 

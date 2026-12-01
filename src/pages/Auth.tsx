@@ -10,6 +10,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const { user, loading, login } = useAuth()
   const navigate = useNavigate()
   const { state } = useLocation()
+  const destination = state?.returnTo === '/publish' ? '/publish' : '/mine'
   const registering = mode === 'register'
   const registeredUsername = !registering && typeof state?.registeredUsername === 'string'
     ? state.registeredUsername
@@ -20,7 +21,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  if (user) return <Navigate to="/mine" replace />
+  if (user) return <Navigate to={destination} replace />
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -37,10 +38,10 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
       const name = username.trim()
       if (registering) {
         const account = await authApi.register({ username: name, password })
-        navigate('/login', { replace: true, state: { registeredUsername: account.username } })
+        navigate('/login', { replace: true, state: { registeredUsername: account.username, returnTo: destination } })
       } else {
         await login(name, password)
-        navigate('/mine', { replace: true })
+        navigate(destination, { replace: true })
       }
     } catch (err) {
       setError(authErrorMessage(err))
@@ -136,7 +137,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           )}
           <p className="mt-5 text-center text-sm text-neutral-600">
             {registering ? '已有账号？' : '还没有账号？'}
-            <Link className={switchLinkClass} to={registering ? '/login' : '/register'}>
+            <Link className={switchLinkClass} to={registering ? '/login' : '/register'} state={{ returnTo: destination }}>
               {registering ? '去登录' : '去注册'}
             </Link>
           </p>

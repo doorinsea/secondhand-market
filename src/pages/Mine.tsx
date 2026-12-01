@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { chatApi, sellerApi } from '../api'
+import { authErrorMessage } from '../api/auth'
 import { useToast } from '../components/Toast'
+import { useAuth } from '../store/AuthContext'
 import { useItems } from '../store/ItemsContext'
 import { categoryMeta, type Item, type ItemStatus, type Review } from '../types'
 import { formatPrice } from '../utils'
@@ -15,8 +17,41 @@ const DEFAULT_CONTENTS: Record<number, string> = {
 }
 
 export function Mine() {
+  const { user, loading, sessionError } = useAuth()
+
+  if (!user) {
+    return (
+      <div>
+        <header className="bg-gradient-to-b from-brand to-[#ffe95c] px-4 pb-8 pt-[calc(env(safe-area-inset-top)+1rem)]">
+          <h1 className="text-lg font-extrabold">我的</h1>
+        </header>
+        <section className="relative mx-4 -mt-5 rounded-2xl bg-white p-5 shadow-sm">
+          {loading ? (
+            <p role="status" className="text-sm text-neutral-600">正在检查登录状态…</p>
+          ) : (
+            <>
+              <h2 className="text-base font-semibold">登录账号</h2>
+              {sessionError && <p role="alert" className="mt-2 text-sm text-red-800">{sessionError}</p>}
+              <div className="mt-4 flex gap-3">
+                <Link to="/login" className="rounded-full bg-brand px-5 py-2 text-sm font-bold text-black">登录</Link>
+                <Link to="/register" className="rounded-full border border-neutral-300 px-5 py-2 text-sm font-semibold">注册</Link>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    )
+  }
+
+  return <SignedInMine key={user.id} username={user.username} />
+}
+
+function SignedInMine({ username }: { username: string }) {
   const { items, remove, updateStatus } = useItems()
   const { show } = useToast()
+  const { logout } = useAuth()
+  const [loggingOut, setLoggingOut] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
 
   const [unread, setUnread] = useState(0)
   const [reviews, setReviews] = useState<Review[]>([])
@@ -45,6 +80,18 @@ export function Mine() {
     if (!window.confirm('确定删除这条闲置吗？')) return
     await remove(id)
     show('已删除')
+  }
+
+  async function handleLogout() {
+    setLogoutError('')
+    setLoggingOut(true)
+    try {
+      await logout()
+    } catch (err) {
+      setLogoutError(authErrorMessage(err))
+    } finally {
+      setLoggingOut(false)
+    }
   }
 
   async function toggleStatus(id: string, status: ItemStatus) {
@@ -91,26 +138,28 @@ export function Mine() {
 
       <div className="-mt-5 px-4 pb-6">
         <section className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm">
-          <Link
-            to="/user/me"
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-neutral-100 text-3xl"
-          >
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-2xl" aria-hidden>
             🙂
-          </Link>
-          <div className="flex-1">
-            <Link to="/user/me" className="flex items-center gap-1">
-              <p className="text-base font-semibold">我</p>
-              <span className="text-[10px] text-neutral-400">查看主页 ›</span>
-            </Link>
-            <p className="text-[11px] text-neutral-400">个人卖家 · 演示账号</p>
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="break-all text-base font-semibold">{username}</p>
+            <p className="mt-0.5 text-xs text-neutral-500">已登录</p>
           </div>
-          <Link
-            to="/publish"
-            className="rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-black"
+          <button
+            type="button"
+            disabled={loggingOut}
+            onClick={() => void handleLogout()}
+            className="shrink-0 rounded-full border border-neutral-300 px-3 py-2 text-xs font-semibold disabled:opacity-60"
           >
-            发布
-          </Link>
+            {loggingOut ? '退出中…' : '退出登录'}
+          </button>
         </section>
+        {logoutError && <p role="alert" className="mt-2 rounded-xl bg-red-50 p-3 text-sm text-red-800">{logoutError}</p>}
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 px-1">
+          <p className="text-xs text-neutral-600">以下为此浏览器的商品与消息演示数据</p>
+          <Link to="/user/me" className="text-xs font-semibold underline">查看演示主页</Link>
+        </div>
 
         <section className="mt-3 grid grid-cols-3 gap-2">
           <div className="rounded-2xl bg-white p-3 text-center">

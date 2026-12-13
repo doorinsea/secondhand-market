@@ -1,0 +1,23 @@
+[Unit]
+Description=Secondhand Market API
+After=network.target
+
+[Service]
+Type=simple
+User=secondhand-market
+Group=secondhand-market
+WorkingDirectory=/opt/secondhand-market/backend
+Environment=NODE_ENV=production
+Environment=MARKET_PORT=3001
+Environment=MARKET_DB_PATH=/var/lib/secondhand-market/market.sqlite
+Environment=MARKET_TRUST_PROXY=1
+ExecStart=/usr/bin/node src/server.ts
+StateDirectory=secondhand-market
+StateDirectoryMode=0750
+UMask=0027
+NoNewPrivileges=true
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=multi-user.target

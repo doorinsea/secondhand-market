@@ -65,6 +65,41 @@ npm run preview
 > 如果 npm 的全局缓存在沙箱外不可写，用 `npm install --cache .npm-cache`。
 > 如果 `vite` 因沙箱禁止 esbuild 子进程而报 `spawn EPERM`，在本地终端直接运行即可；也可以用 `node serve.mjs` 预览已构建的 `dist/`（带 SPA fallback）。
 
+## 在云服务器上部署 HTTPS
+
+前端和 API 使用同一个 HTTPS 地址。Caddy 从 `dist/` 提供网页，把 `/api` 请求转给本机的 Node.js 后端。访问同一地址的设备共享服务器上的 SQLite 和商品图片。
+
+1. 准备一台使用 systemd 的 Linux 服务器，安装 Node.js 24 和 Caddy。让域名的 DNS 记录指向服务器，并在云安全组和系统防火墙允许 `80/tcp` 与 `443/tcp`。后端的 `3001` 端口由本机 Caddy 访问。[Caddy 安装](https://caddyserver.com/docs/install) · [自动 HTTPS](https://caddyserver.com/docs/automatic-https)
+2. 将此版本代码放到 `/opt/secondhand-market`。在仓库根目录以部署用户安装依赖并构建前端。
+
+   ```bash
+   npm ci
+   npm run build
+   npm --prefix backend ci --omit=dev
+   ```
+
+3. 创建后端服务账户并安装 [systemd 服务模板](deploy/secondhand-market.service)。如果系统安装的 Node.js 路径与模板中的 `/usr/bin/node` 不同，修改 `ExecStart`。服务账户需要读取后端代码和依赖，Caddy 服务账户需要读取 `dist/`。
+
+   ```bash
+   id secondhand-market >/dev/null 2>&1 || sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin secondhand-market
+   sudo install -m 644 deploy/secondhand-market.service /etc/systemd/system/secondhand-market.service
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now secondhand-market
+   curl -fsS http://127.0.0.1:3001/api/items
+   ```
+
+4. 将 [Caddy 配置模板](deploy/Caddyfile) 中的网站配置加入 `/etc/caddy/Caddyfile`，把 `market.example.com` 换成实际域名。保留同一台服务器上其他站点的配置。检查配置后启动或重载 Caddy。
+
+   ```bash
+   sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+   sudo systemctl enable --now caddy
+   sudo systemctl reload caddy
+   ```
+
+5. 在两台设备上访问域名，分别登录。用设备 A 发布带图商品，用设备 B 搜索并打开图片，再测试下单和聊天。重启 `secondhand-market` 服务后复查数据。后端服务的 `MARKET_TRUST_PROXY=1` 让 Express 信任来自本机代理的协议信息，HTTPS 登录会下发带 `Secure` 的会话 Cookie。[Express 代理说明](https://expressjs.com/en/guide/behind-proxies/)
+
+数据库位于 `/var/lib/secondhand-market/market.sqlite`，商品图片位于同目录下的 `uploads/`。将该目录放在持久磁盘上并一并备份。迁移测试同学的既有数据时，停止源端写入和目标后端，备份目标数据，再将 SQLite 一致备份与对应的 `uploads/` 一起迁移。确保目标文件归 `secondhand-market` 服务账户所有后重启服务。
+
 ## 测试与数据分析交接
 
 `main` 可用于功能验收与订单取数。测试同学负责回归测试、准备分析数据并解释关联规则。后端同学负责修复验收发现的接口或数据问题。第三方支付待完善，本轮按线下交接、双方在平台确认的流程验收。

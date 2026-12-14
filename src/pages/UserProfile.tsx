@@ -78,7 +78,7 @@ export function UserProfile() {
     }
     try {
       const conversation = await chatApi.ensure(target.id)
-      navigate(`/chat/${conversation.id}`)
+      navigate(`/demo/chat/${conversation.id}`)
     } catch {
       show('暂时无法发起对话')
     }
@@ -155,7 +155,7 @@ export function UserProfile() {
           ) : (
             <div className="grid grid-cols-2 gap-3">
               {selling.map((item) => (
-                <ItemCard key={item.id} item={item} />
+                <ItemCard key={item.id} item={item} demo />
               ))}
             </div>
           )}

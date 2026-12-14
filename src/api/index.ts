@@ -16,14 +16,7 @@ export interface ListQuery {
   q?: string
 }
 
-/**
- * 前端与后端之间唯一的契约层。
- *
- * 目前实现是本地 mock（localStorage）。接入真实后端时：
- * 1. 在这里新增 http 实现，按下面的接口签名逐个实现；
- * 2. 把文件末尾的三个导出从 mock 换成 http 实现；
- * 3. 页面和组件完全不用改。
- */
+/** 演示页面使用的商品接口。实际商品页面由 products.ts 对接后端。 */
 export interface ItemApi {
   /** 商品列表，支持分类筛选和关键词搜索 */
   list(query?: ListQuery): Promise<Item[]>

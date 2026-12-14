@@ -1,11 +1,12 @@
 import { exec } from 'node:child_process'
-import { createServer } from 'node:http'
+import { createServer, request as requestBackend } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('./dist/', import.meta.url))
 const port = Number(process.env.PORT ?? 4173)
+const backendPort = Number(process.env.MARKET_PORT ?? 3001)
 
 const mime = {
   '.html': 'text/html; charset=utf-8',
@@ -21,9 +22,36 @@ const mime = {
   '.woff2': 'font/woff2',
 }
 
+function forwardApi(request, response, path) {
+  const upstream = requestBackend({
+    hostname: '127.0.0.1',
+    port: backendPort,
+    path,
+    method: request.method,
+    headers: request.headers,
+  }, (backendResponse) => {
+    response.writeHead(backendResponse.statusCode, backendResponse.headers)
+    backendResponse.on('error', (error) => response.destroy(error))
+    backendResponse.pipe(response)
+  })
+  upstream.on('error', (error) => {
+    if (response.destroyed) return
+    if (response.headersSent) return response.destroy(error)
+    response.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' })
+    response.end(JSON.stringify({ error: { code: 'BACKEND_UNAVAILABLE', message: '请先启动本地后端。' } }))
+  })
+  response.on('close', () => {
+    if (!response.writableFinished) upstream.destroy()
+  })
+  request.pipe(upstream)
+}
+
 const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url ?? '/', 'http://localhost')
+    if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+      return forwardApi(request, response, url.pathname + url.search)
+    }
     let pathname = decodeURIComponent(url.pathname)
     if (pathname === '/') pathname = '/index.html'
 

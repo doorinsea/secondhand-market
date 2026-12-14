@@ -42,7 +42,6 @@ export function Messages() {
     <div>
       <header className="bg-gradient-to-b from-brand to-[#ffe95c] px-4 pb-4 pt-[calc(env(safe-area-inset-top)+1rem)]">
         <h1 className="text-lg font-extrabold">消息</h1>
-        <p className="text-[11px] text-black/50">买家和卖家的对话都在这里</p>
       </header>
 
       <div className="p-3">
@@ -89,7 +88,7 @@ export function Messages() {
               return (
                 <Link
                   key={conversation.id}
-                  to={`/chat/${conversation.id}`}
+                  to={`/demo/chat/${conversation.id}`}
                   className="card-enter pressable flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm"
                   style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
                 >

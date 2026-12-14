@@ -1,7 +1,8 @@
-import { useRef, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { productApi, productErrorMessage } from '../api/products'
 import { useToast } from '../components/Toast'
-import { useItems } from '../store/ItemsContext'
+import { useAuth } from '../store/AuthContext'
 import {
   CATEGORIES,
   categoryMeta,
@@ -12,7 +13,7 @@ import {
 
 const MAX_IMAGES = 9
 
-async function compressImage(file: File): Promise<string> {
+async function compressImage(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file)
   const maxEdge = 900
   const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height))
@@ -23,19 +24,33 @@ async function compressImage(file: File): Promise<string> {
   canvas.width = width
   canvas.height = height
   const context = canvas.getContext('2d')
-  if (!context) throw new Error('当前浏览器不支持图片处理')
+  try {
+    if (!context) throw new Error('当前浏览器不支持图片处理')
+    context.drawImage(bitmap, 0, 0, width, height)
+  } finally {
+    bitmap.close()
+  }
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('图片压缩失败')), 'image/jpeg', 0.72)
+  })
+}
 
-  context.drawImage(bitmap, 0, 0, width, height)
-  bitmap.close()
-  return canvas.toDataURL('image/jpeg', 0.72)
+function PhotoPreview({ photo, index }: { photo: Blob; index: number }) {
+  const [source, setSource] = useState<string>()
+  useEffect(() => {
+    const preview = URL.createObjectURL(photo)
+    setSource(preview)
+    return () => URL.revokeObjectURL(preview)
+  }, [photo])
+  return <img src={source} alt={`上传的图片 ${index + 1}`} className="h-full w-full object-cover" />
 }
 
 export function Publish() {
   const navigate = useNavigate()
   const { show } = useToast()
-  const { create } = useItems()
+  const { user, loading, sessionError } = useAuth()
 
-  const [images, setImages] = useState<string[]>([])
+  const [images, setImages] = useState<Blob[]>([])
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [price, setPrice] = useState('')
@@ -44,26 +59,31 @@ export function Publish() {
   const [contact, setContact] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [processingImages, setProcessingImages] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   async function handleFiles(fileList: FileList | null) {
-    if (!fileList || fileList.length === 0) return
+    if (!fileList || fileList.length === 0 || processingImages || submitting) return
     const remain = MAX_IMAGES - images.length
     if (remain <= 0) {
       show('最多上传 9 张图片')
       return
     }
     const picked = Array.from(fileList).slice(0, remain)
+    setProcessingImages(true)
     try {
       const results = await Promise.all(picked.map(compressImage))
       setImages((prev) => [...prev, ...results])
     } catch {
       show('图片处理失败，换一张试试')
+    } finally {
+      setProcessingImages(false)
     }
   }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
+    if (!user || submitting || processingImages) return
     setError(null)
 
     if (!title.trim()) {
@@ -74,18 +94,19 @@ export function Publish() {
       setError('选一个分类')
       return
     }
-    const priceValue = Number(price)
-    if (!price.trim() || !Number.isFinite(priceValue) || priceValue <= 0) {
-      setError('填一个有效的价格')
+    const priceText = price.trim()
+    const priceValue = Number(priceText)
+    if (!/^\d+(?:\.\d{1,2})?$/.test(priceText) || priceValue <= 0 || !Number.isSafeInteger(Math.round(priceValue * 100))) {
+      setError('请填写大于 0、最多两位小数的价格')
       return
     }
 
     setSubmitting(true)
     try {
-      await create({
+      await productApi.create({
         title: title.trim(),
         description: description.trim(),
-        price: Math.round(priceValue * 100) / 100,
+        price: priceValue,
         category,
         condition,
         images,
@@ -94,8 +115,8 @@ export function Publish() {
       })
       show('发布成功，已经在首页啦')
       navigate('/')
-    } catch {
-      setError('发布失败，稍后再试')
+    } catch (error) {
+      setError(productErrorMessage(error))
       setSubmitting(false)
     }
   }
@@ -115,17 +136,29 @@ export function Publish() {
         <div className="w-9" />
       </header>
 
-      <form onSubmit={handleSubmit} className="space-y-3 p-3">
+      {!user ? (
+        <section className="m-3 rounded-2xl bg-white p-5 text-sm">
+          {loading ? <p role="status">正在检查登录状态…</p> : (
+            <>
+              {sessionError && <p role="alert" className="mb-3 text-red-700">{sessionError}</p>}
+              <Link to="/login" state={{ returnTo: '/publish' }} className="inline-block rounded-full bg-brand px-5 py-2 font-semibold">
+                登录后发布
+              </Link>
+            </>
+          )}
+        </section>
+      ) : <form onSubmit={handleSubmit} className="space-y-3 p-3">
         <section className="rounded-2xl bg-white p-3">
           <div className="grid grid-cols-3 gap-2">
-            {images.map((source, index) => (
+            {images.map((photo, index) => (
               <div
                 key={index}
                 className="relative aspect-square overflow-hidden rounded-xl bg-neutral-100"
               >
-                <img src={source} alt={`上传的图片 ${index + 1}`} className="h-full w-full object-cover" />
+                <PhotoPreview photo={photo} index={index} />
                 <button
                   type="button"
+                  disabled={submitting}
                   onClick={() => setImages((prev) => prev.filter((_, i) => i !== index))}
                   aria-label="删除这张图片"
                   className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-[10px] leading-none text-white"
@@ -143,6 +176,7 @@ export function Publish() {
             {images.length < MAX_IMAGES && (
               <button
                 type="button"
+                disabled={submitting || processingImages}
                 onClick={() => fileInputRef.current?.click()}
                 className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-neutral-300 bg-neutral-50 text-neutral-400"
               >
@@ -164,7 +198,7 @@ export function Publish() {
             }}
           />
           <p className="mt-2 text-[11px] text-neutral-400">
-            最多 9 张，第一张作为封面。不传图也可以先发布。
+            最多 9 张，第一张用作封面。图片可选。
           </p>
         </section>
 
@@ -261,24 +295,24 @@ export function Publish() {
             className="mt-2 w-full rounded-xl bg-neutral-50 px-3 py-2.5 text-sm outline-none ring-1 ring-transparent focus:ring-black/10"
           />
           <p className="mt-1.5 text-[11px] leading-5 text-neutral-400">
-            会展示在商品详情页。建议优先用站内私信，成交和安全都更有保障。
+            填写后会公开显示在商品详情页。
           </p>
         </section>
 
-        {error && <p className="px-1 text-xs text-red-500">{error}</p>}
+        {error && <p role="alert" className="px-1 text-xs text-red-500">{error}</p>}
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || processingImages}
           className="w-full rounded-full bg-brand py-3 text-sm font-bold text-black transition disabled:opacity-60"
         >
-          {submitting ? '发布中…' : '发布'}
+          {submitting ? '发布中…' : processingImages ? '图片处理中…' : '发布'}
         </button>
 
         <p className="pb-2 text-center text-[10px] text-neutral-400">
           发布即表示同意《闲置交易公约》（演示）
         </p>
-      </form>
+      </form>}
     </div>
   )
 }

@@ -26,6 +26,14 @@ type BargainResult = {
   provider: 'dashscope' | 'fallback'
 }
 
+type SearchResult = {
+  category: 'life' | 'digital' | 'study' | 'other' | null
+  keyword: string
+  minPrice: number
+  maxPrice: number
+  provider: 'dashscope' | 'fallback'
+}
+
 async function readApiKey(): Promise<string | null> {
   if (process.env.DASHSCOPE_API_KEY) return process.env.DASHSCOPE_API_KEY
   const candidates = [join(homedir(), 'AppData', 'Roaming', 'see', 'config.env')]
@@ -42,7 +50,7 @@ async function readApiKey(): Promise<string | null> {
   return null
 }
 
-async function callModel(system: string, user: string): Promise<string> {
+async function callModel(system: string, user: string, temperature = 0.7): Promise<string> {
   const key = await readApiKey()
   if (!key) throw new Error('missing DASHSCOPE_API_KEY')
 
@@ -58,7 +66,7 @@ async function callModel(system: string, user: string): Promise<string> {
         { role: 'system', content: system },
         { role: 'user', content: user },
       ],
-      temperature: 0.7,
+      temperature,
       max_tokens: 800,
     }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -92,6 +100,14 @@ const publishSystem = `你是二手交易平台的发布助手。根据商品标
 
 const bargainSystem = `你是二手交易平台的沟通助手。根据商品和用户身份，生成 3 条简短、礼貌、口语化的中文沟通话术，每条不超过 30 字。
 只输出 JSON：{"lines":["...","...","..."]}`
+
+const searchSystem = `你是二手交易平台的搜索助手。把用户的一句话需求转成筛选条件。
+规则：
+- category 只能从 life、digital、study、other 中选，无法判断时输出 null
+- keyword 只保留商品关键词，去掉价格、交易方式等修饰词
+- "500 以内 / 以下"表示 maxPrice=500；"100 到 300"表示 minPrice=100、maxPrice=300；没有价格限制时 minPrice 和 maxPrice 都输出 0
+只输出 JSON：{"category":"...","keyword":"...","minPrice":0,"maxPrice":0}
+示例：输入"500 以内能面交的降噪耳机"，输出 {"category":"digital","keyword":"降噪耳机","minPrice":0,"maxPrice":500}`
 
 function fallbackPublish(title: string): Omit<PublishResult, 'provider'> {
   return {
@@ -147,6 +163,74 @@ function fallbackBargain(role: 'buyer' | 'seller'): BargainResult {
   return { lines, provider: 'fallback' }
 }
 
+function ruleSearch(query: string): SearchResult {
+  const range = /(\d+)\s*(?:-|到|至)\s*(\d+)\s*(?:元|块)?/.exec(query)
+  const max = /(\d+)\s*(?:元|块)?\s*(?:以内|以下|之内)/.exec(query)
+  let minPrice = 0
+  let maxPrice = 0
+  if (range) {
+    minPrice = Number(range[1])
+    maxPrice = Number(range[2])
+  } else if (max) {
+    maxPrice = Number(max[1])
+  }
+
+  const keyword = query
+    .replace(/(\d+)\s*(?:元|块)?\s*(?:以内|以下|之内)/g, ' ')
+    .replace(/(\d+)\s*(?:-|到|至)\s*(\d+)\s*(?:元|块)?/g, ' ')
+    .replace(/能面交|面交|自提|包邮|现货|求购|想买|有没有|收一个|元左右/g, ' ')
+    .replace(/[，。！？、,]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 40)
+
+  const category = /耳机|手机|平板|电脑|键盘|相机|音响|显示器|ipad|iphone|macbook|switch/i.test(
+    keyword,
+  )
+    ? 'digital'
+    : /教材|书|资料|真题|笔记|课程|考研|日语|英语|四六级/.test(keyword)
+      ? 'study'
+      : /灯|桌|椅|床|柜|自行车|家电|锅|风扇|露营|帐篷/.test(keyword)
+        ? 'life'
+        : null
+
+  return { category, keyword, minPrice, maxPrice, provider: 'fallback' }
+}
+
+async function handleSearch(query: string): Promise<SearchResult> {
+  const rule = ruleSearch(query)
+  let raw = ''
+  try {
+    raw = await callModel(searchSystem, `用户需求：${query}`, 0.2)
+  } catch {
+    return rule
+  }
+
+  const parsed = parseJson(raw)
+  const modelCategory =
+    typeof parsed?.category === 'string' && categories.has(parsed.category)
+      ? (parsed.category as NonNullable<SearchResult['category']>)
+      : null
+  const modelKeyword =
+    typeof parsed?.keyword === 'string' ? parsed.keyword.trim().slice(0, 40) : ''
+  let modelMin = Number(parsed?.minPrice)
+  let modelMax = Number(parsed?.maxPrice)
+  if (!Number.isFinite(modelMin) || modelMin < 0) modelMin = 0
+  if (!Number.isFinite(modelMax) || modelMax < 0) modelMax = 0
+  if (modelMax > 0 && modelMin > modelMax) {
+    ;[modelMin, modelMax] = [modelMax, modelMin]
+  }
+
+  return {
+    category: modelCategory ?? rule.category,
+    keyword:
+      modelKeyword.replace(/^\d+\s*/, '').replace(/以内|以下|元|块/g, '').trim() || rule.keyword,
+    minPrice: modelMin > 0 ? Math.round(modelMin) : rule.minPrice,
+    maxPrice: modelMax > 0 ? Math.round(modelMax) : rule.maxPrice,
+    provider: 'dashscope',
+  }
+}
+
 async function handleBargain(
   title: string,
   price: number,
@@ -200,6 +284,13 @@ export function createAiRouter() {
         return res.json(await handleBargain(title, price, role))
       }
 
+      if (scene === 'search') {
+        const query =
+          typeof payload.query === 'string' ? payload.query.trim().slice(0, 100) : ''
+        if (!query) return sendError(res, 400, 'INVALID_QUERY', '请输入搜索内容')
+        return res.json(await handleSearch(query))
+      }
+
       return sendError(res, 400, 'INVALID_SCENE', '未知的 AI 场景')
     } catch {
       // 模型不可用时退回模板，保证页面始终可用
@@ -218,6 +309,13 @@ export function createAiRouter() {
         const price = Number(payload.price) || 0
         const role = payload.role === 'seller' ? 'seller' : 'buyer'
         return res.json({ ...fallbackBargain(role), provider: 'fallback' })
+      }
+      if (scene === 'search') {
+        const query =
+          typeof payload.query === 'string' && payload.query.trim()
+            ? payload.query.trim()
+            : ''
+        return res.json(ruleSearch(query))
       }
       return sendError(res, 500, 'AI_ERROR', 'AI 服务暂时不可用')
     }

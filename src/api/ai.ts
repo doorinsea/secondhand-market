@@ -12,6 +12,14 @@ export interface AiBargainResult {
   provider: 'dashscope' | 'fallback'
 }
 
+export interface AiSearchResult {
+  category: 'life' | 'digital' | 'study' | 'other' | null
+  keyword: string
+  minPrice: number
+  maxPrice: number
+  provider: 'dashscope' | 'fallback'
+}
+
 async function chat<T>(scene: string, payload: unknown): Promise<T> {
   const response = await fetch('/api/ai/chat', {
     method: 'POST',
@@ -35,4 +43,6 @@ export const aiApi = {
   /** 沟通助手：生成砍价 / 回复话术 */
   bargain: (payload: { title: string; price: number; role: 'buyer' | 'seller' }) =>
     chat<AiBargainResult>('bargain', payload),
+  /** 搜索助手：把自然语言转成分类、关键词和价格区间 */
+  search: (query: string) => chat<AiSearchResult>('search', { query }),
 }

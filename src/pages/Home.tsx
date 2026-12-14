@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { aiApi } from '../api/ai'
 import { productApi, productErrorMessage } from '../api/products'
 import { CategoryTabs } from '../components/CategoryTabs'
 import { ItemCard } from '../components/ItemCard'
@@ -8,17 +9,78 @@ import { Skeleton } from '../components/ui/Skeleton'
 import { useProductQuery } from '../store/useProductQuery'
 import { categoryMeta, type Category } from '../types'
 
+interface AiFilter {
+  category: Category | null
+  keyword: string
+  minPrice: number
+  maxPrice: number
+}
+
 export function Home() {
   const [category, setCategory] = useState<Category | 'all'>('all')
   const [query, setQuery] = useState('')
+  const [aiFilter, setAiFilter] = useState<AiFilter | null>(null)
+  const [aiLoading, setAiLoading] = useState(false)
   const keyword = query.trim()
+
   const load = useCallback(
-    (signal: AbortSignal) => productApi.list({ category, q: keyword }, signal),
-    [category, keyword],
+    (signal: AbortSignal) =>
+      productApi.list(
+        {
+          category,
+          q: keyword,
+          minPrice: aiFilter?.minPrice || undefined,
+          maxPrice: aiFilter?.maxPrice || undefined,
+        },
+        signal,
+      ),
+    [category, keyword, aiFilter],
   )
   const { data: items = [], loading, error, retry } = useProductQuery(load)
 
   const heading = category === 'all' ? '最新上架' : `${categoryMeta(category).label}好物`
+
+  const aiFilterLabel = aiFilter
+    ? [
+        aiFilter.category ? categoryMeta(aiFilter.category).label : null,
+        aiFilter.keyword || null,
+        aiFilter.minPrice > 0 && aiFilter.maxPrice > 0
+          ? `¥${aiFilter.minPrice}–${aiFilter.maxPrice}`
+          : aiFilter.maxPrice > 0
+            ? `≤¥${aiFilter.maxPrice}`
+            : aiFilter.minPrice > 0
+              ? `≥¥${aiFilter.minPrice}`
+              : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : ''
+
+  async function handleAiSearch() {
+    if (!keyword || aiLoading) return
+    setAiLoading(true)
+    try {
+      const result = await aiApi.search(keyword)
+      setAiFilter({
+        category: result.category,
+        keyword: result.keyword,
+        minPrice: result.minPrice,
+        maxPrice: result.maxPrice,
+      })
+      setCategory(result.category ?? 'all')
+      setQuery(result.keyword || keyword)
+    } catch {
+      // 失败时保持普通关键词搜索
+    } finally {
+      setAiLoading(false)
+    }
+  }
+
+  function clearAiFilter() {
+    setAiFilter(null)
+    setCategory('all')
+    setQuery('')
+  }
 
   return (
     <div>
@@ -42,7 +104,10 @@ export function Home() {
           </span>
           <input
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              setAiFilter(null)
+            }}
             placeholder="搜一搜：iPad、教材、落地灯…"
             maxLength={100}
             className="w-full bg-transparent text-sm outline-none placeholder:text-neutral-400"
@@ -50,18 +115,53 @@ export function Home() {
           {query && (
             <button
               type="button"
-              onClick={() => setQuery('')}
+              onClick={() => {
+                setQuery('')
+                setAiFilter(null)
+              }}
               className="shrink-0 text-xs text-neutral-400"
             >
               清空
             </button>
           )}
         </div>
+
+        {keyword && (
+          <button
+            type="button"
+            onClick={() => void handleAiSearch()}
+            disabled={aiLoading}
+            className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/85 px-3 py-1 text-[11px] font-medium text-neutral-700 disabled:opacity-60"
+          >
+            {aiLoading ? '理解中…' : '✨ 用 AI 理解这句话'}
+          </button>
+        )}
       </header>
 
       <div className="pt-3">
-        <CategoryTabs value={category} onChange={setCategory} />
+        <CategoryTabs
+          value={category}
+          onChange={(value) => {
+            setCategory(value)
+            setAiFilter(null)
+          }}
+        />
       </div>
+
+      {aiFilter && (
+        <div className="flex items-center gap-2 px-4 pb-2">
+          <span className="rounded-full bg-white px-2.5 py-1 text-[11px] text-neutral-600 shadow-sm">
+            AI 理解：{aiFilterLabel}
+          </span>
+          <button
+            type="button"
+            onClick={clearAiFilter}
+            className="text-[11px] text-neutral-400 underline"
+          >
+            清除
+          </button>
+        </div>
+      )}
 
       <section className="px-4 pb-4">
         <div className="mb-2 flex items-center justify-between">

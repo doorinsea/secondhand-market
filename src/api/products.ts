@@ -22,10 +22,12 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
 }
 
 export const productApi = {
-  list({ category, q }: ListQuery, signal: AbortSignal) {
+  list({ category, q, minPrice, maxPrice }: ListQuery, signal: AbortSignal) {
     const query = new URLSearchParams()
     if (category && category !== 'all') query.set('category', category)
     if (q) query.set('q', q)
+    if (minPrice && minPrice > 0) query.set('minPrice', String(minPrice))
+    if (maxPrice && maxPrice > 0) query.set('maxPrice', String(maxPrice))
     return request<Item[]>('/items?' + query, { signal })
   },
   get(id: string, signal: AbortSignal) {

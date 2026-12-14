@@ -297,3 +297,34 @@ test('uploads item photos to disk and serves them after restart', async (t) => {
   assert.deepEqual(new Uint8Array(await image.arrayBuffer()), jpeg)
   assert.equal((await api.request('/api/media/market.sqlite')).status, 404)
 })
+
+test('filters listings by min and max price', async (t) => {
+  const api = await serve(':memory:')
+  t.after(() => api.close())
+  const { sellerCookie } = await marketFixture(api)
+
+  for (const price of [100, 500, 1000]) {
+    const response = await api.request(
+      '/api/items',
+      'POST',
+      { ...paper, title: `价格测试 ${price}`, price },
+      sellerCookie,
+    )
+    assert.equal(response.status, 201)
+  }
+
+  const inRange = await (await api.request('/api/items?minPrice=100&maxPrice=500')).json()
+  assert.deepEqual(
+    inRange.map((item: { price: number }) => item.price).sort((a: number, b: number) => a - b),
+    [100, 500],
+  )
+
+  const expensive = await (await api.request('/api/items?minPrice=1000')).json()
+  assert.deepEqual(
+    expensive.map((item: { price: number }) => item.price),
+    [1000],
+  )
+
+  assert.equal((await api.request('/api/items?minPrice=abc')).status, 400)
+  assert.equal((await api.request('/api/items?minPrice=500&maxPrice=100')).status, 400)
+})

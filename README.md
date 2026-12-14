@@ -341,7 +341,9 @@ dist/assets/Mine-*.js       7.5 KB                  按需
 - Key：优先读 `DASHSCOPE_API_KEY` 环境变量，否则读 `%APPDATA%\see\config.env`
 - 超时 12 秒；模型不可用时自动退回模板回复，并把 `provider` 标记为 `fallback`，页面始终可用
 - `GET /api/ai/status` 查看是否已配置 Key
-- 前端入口：发布页「✨ AI 帮我写」、聊天页「✨ AI 话术」
+- 前端入口：发布页「✨ AI 帮我写」、聊天页「✨ AI 话术」、首页「✨ 用 AI 理解这句话」
+
+> 答辩 / 演示用的完整优势与话术见 [docs/项目亮点与演示话术.md](docs/项目亮点与演示话术.md)。
 
 ## 已实现
 

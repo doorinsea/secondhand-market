@@ -57,6 +57,15 @@ function isCategory(value: unknown): value is keyof typeof categoryCovers {
   return typeof value === 'string' && Object.hasOwn(categoryCovers, value)
 }
 
+/** 价格筛选参数：元，最多两位小数；undefined 表示不限，'invalid' 表示格式错误 */
+function readPriceQuery(value: unknown): number | null | 'invalid' {
+  if (value === undefined) return null
+  if (typeof value !== 'string' || !/^\d+(?:\.\d{1,2})?$/.test(value)) return 'invalid'
+  const price = Number(value)
+  if (!Number.isFinite(price)) return 'invalid'
+  return Math.round(price * 100)
+}
+
 function isJpegDataUrl(value: unknown): value is string {
   if (typeof value !== 'string' || value.length > 1024 * 1024) return false
   const encoded = imagePattern.exec(value)?.[1]
@@ -101,6 +110,8 @@ export function createItemsRouter(db: DatabaseSync, uploadsDirectory: string) {
     ${selectItems}
     WHERE (? IS NULL OR i.category = ?)
     AND (? = '' OR instr(fold_case(i.title), ?) > 0 OR instr(fold_case(i.description), ?) > 0)
+    AND (? IS NULL OR i.price_cents >= ?)
+    AND (? IS NULL OR i.price_cents <= ?)
     ${newestFirst}
   `)
   const insertItem = db.prepare(`
@@ -110,16 +121,34 @@ export function createItemsRouter(db: DatabaseSync, uploadsDirectory: string) {
   `)
 
   router.get('/items', (req, res) => {
-    const { q, category } = req.query
+    const { q, category, minPrice, maxPrice } = req.query
     if (q !== undefined && (typeof q !== 'string' || q.length > 100)) {
       return sendError(res, 400, 'INVALID_QUERY', '搜索关键词必须是最多 100 字符的文本')
     }
     if (category !== undefined && category !== 'all' && !isCategory(category)) {
       return sendError(res, 400, 'INVALID_CATEGORY', '分类无效')
     }
+    const minCents = readPriceQuery(minPrice)
+    const maxCents = readPriceQuery(maxPrice)
+    if (minCents === 'invalid' || maxCents === 'invalid') {
+      return sendError(res, 400, 'INVALID_PRICE_RANGE', '价格筛选需要是非负数字')
+    }
+    if (minCents !== null && maxCents !== null && minCents > maxCents) {
+      return sendError(res, 400, 'INVALID_PRICE_RANGE', '最低价不能高于最高价')
+    }
     const keyword = q?.trim().toLowerCase() ?? ''
     const filter = isCategory(category) ? category : null
-    const rows = searchItems.all(filter, filter, keyword, keyword, keyword) as unknown as ItemRow[]
+    const rows = searchItems.all(
+      filter,
+      filter,
+      keyword,
+      keyword,
+      keyword,
+      minCents,
+      minCents,
+      maxCents,
+      maxCents,
+    ) as unknown as ItemRow[]
     res.json(rows.map(toItem))
   })
 

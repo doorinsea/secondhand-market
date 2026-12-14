@@ -14,6 +14,8 @@ import { mockChatApi, mockItemApi, mockSellerApi } from './mock'
 export interface ListQuery {
   category?: Category | 'all'
   q?: string
+  minPrice?: number
+  maxPrice?: number
 }
 
 /** 演示页面使用的商品接口。实际商品页面由 products.ts 对接后端。 */

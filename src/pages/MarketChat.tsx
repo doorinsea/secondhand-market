@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { marketApi, subscribeToChat } from '../api/market'
+import { aiApi } from '../api/ai'
 import { productErrorMessage } from '../api/products'
 import { AccountGate } from '../components/AccountGate'
 import { useProductQuery } from '../store/useProductQuery'
@@ -18,6 +19,8 @@ function ChatRoom({ id, userId }: { id: string; userId: string }) {
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState('')
+  const [aiLoading, setAiLoading] = useState(false)
+  const [aiLines, setAiLines] = useState<string[]>([])
   const end = useRef<HTMLDivElement>(null)
   const lastId = chat?.messages.at(-1)?.id
   const unread = chat?.unread ?? 0
@@ -38,6 +41,24 @@ function ChatRoom({ id, userId }: { id: string; userId: string }) {
     document.addEventListener('visibilitychange', markVisible)
     return () => document.removeEventListener('visibilitychange', markVisible)
   }, [id, lastId, unread])
+
+  async function generateBargain() {
+    if (!chat || aiLoading) return
+    setAiLoading(true)
+    try {
+      const role = chat.buyerId === userId ? 'buyer' : 'seller'
+      const result = await aiApi.bargain({
+        title: chat.itemTitle,
+        price: chat.priceCents / 100,
+        role,
+      })
+      setAiLines(result.lines)
+    } catch {
+      // 失败时保留原有快捷话术
+    } finally {
+      setAiLoading(false)
+    }
+  }
 
   async function send(event: FormEvent) {
     event.preventDefault()
@@ -90,6 +111,14 @@ function ChatRoom({ id, userId }: { id: string; userId: string }) {
               {QUICK_REPLIES.map((text) => (
                 <button key={text} type="button" onClick={() => setDraft(text)} disabled={sending}
                   className="shrink-0 rounded-full bg-neutral-100 px-2.5 py-1 text-xs">{text}</button>
+              ))}
+              <button type="button" onClick={() => void generateBargain()} disabled={aiLoading || sending}
+                className="shrink-0 rounded-full bg-gradient-to-r from-violet-500 to-sky-500 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50">
+                {aiLoading ? '生成中…' : '✨ AI 话术'}
+              </button>
+              {aiLines.map((line) => (
+                <button key={line} type="button" onClick={() => setDraft(line)} disabled={sending}
+                  className="shrink-0 rounded-full bg-sky-50 px-2.5 py-1 text-xs text-sky-700">{line}</button>
               ))}
             </div>
             <div className="flex gap-2">

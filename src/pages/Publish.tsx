@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { aiApi } from '../api/ai'
 import { productApi, productErrorMessage } from '../api/products'
 import { useToast } from '../components/Toast'
 import { useAuth } from '../store/AuthContext'
@@ -60,6 +61,7 @@ export function Publish() {
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [processingImages, setProcessingImages] = useState(false)
+  const [aiLoading, setAiLoading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   async function handleFiles(fileList: FileList | null) {
@@ -78,6 +80,26 @@ export function Publish() {
       show('图片处理失败，换一张试试')
     } finally {
       setProcessingImages(false)
+    }
+  }
+
+  async function handleAiPublish() {
+    if (!title.trim() || aiLoading || submitting) return
+    setAiLoading(true)
+    setError(null)
+    try {
+      const result = await aiApi.publish(title.trim())
+      if (result.description) setDescription(result.description)
+      if (result.priceLow > 0) {
+        setPrice(String(Math.round((result.priceLow + result.priceHigh) / 2)))
+      }
+      setCategory(result.category)
+      setCondition(result.condition)
+      show(result.provider === 'fallback' ? 'AI 暂不可用，已用模板生成' : 'AI 已填好草稿，可以再改')
+    } catch (cause) {
+      show(cause instanceof Error ? cause.message : 'AI 生成失败')
+    } finally {
+      setAiLoading(false)
     }
   }
 
@@ -216,6 +238,20 @@ export function Publish() {
               {title.length}/40
             </span>
           </label>
+
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              disabled={!title.trim() || aiLoading || submitting}
+              onClick={() => void handleAiPublish()}
+              className="rounded-full bg-gradient-to-r from-violet-500 to-sky-500 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
+            >
+              {aiLoading ? '生成中…' : '✨ AI 帮我写'}
+            </button>
+            <span className="text-[10px] text-neutral-400">
+              自动填好描述、参考价、分类和成色
+            </span>
+          </div>
 
           <label className="block">
             <span className="text-sm font-medium">描述</span>

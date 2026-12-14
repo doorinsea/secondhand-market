@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CategoryTabs } from '../components/CategoryTabs'
 import { ItemCard } from '../components/ItemCard'
+import { EmptyState } from '../components/ui/EmptyState'
+import { Skeleton } from '../components/ui/Skeleton'
 import { useItems } from '../store/ItemsContext'
 import { categoryMeta, type Category } from '../types'
 
@@ -35,7 +37,7 @@ export function Home() {
           </div>
           <Link
             to="/publish"
-            className="rounded-full bg-black px-3 py-1.5 text-xs font-medium text-white"
+            className="pressable rounded-full bg-black px-3 py-1.5 text-xs font-medium text-white"
           >
             ＋ 发布闲置
           </Link>
@@ -76,40 +78,55 @@ export function Home() {
         {loading ? (
           <div className="grid grid-cols-2 gap-3">
             {Array.from({ length: 6 }).map((_, index) => (
-              <div key={index} className="h-56 animate-pulse rounded-2xl bg-white" />
+              <div key={index} className="overflow-hidden rounded-2xl bg-white">
+                <Skeleton className="aspect-square w-full rounded-none" />
+                <div className="space-y-2 p-2.5">
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-5 w-20" />
+                </div>
+              </div>
             ))}
           </div>
         ) : error ? (
-          <div className="rounded-2xl bg-white p-6 text-center">
-            <p className="text-sm text-neutral-500">{error}</p>
-            <button
-              type="button"
-              onClick={() => void refresh()}
-              className="mt-3 rounded-full bg-black px-4 py-2 text-xs font-medium text-white"
-            >
-              重新加载
-            </button>
-          </div>
+          <EmptyState
+            icon="📡"
+            title={error}
+            description="检查一下网络，然后重试"
+            action={
+              <button
+                type="button"
+                onClick={() => void refresh()}
+                className="rounded-full bg-black px-4 py-2 text-xs font-medium text-white"
+              >
+                重新加载
+              </button>
+            }
+          />
         ) : filtered.length === 0 ? (
-          <div className="rounded-2xl bg-white px-6 py-12 text-center">
-            <p className="text-4xl">🫙</p>
-            <p className="mt-3 text-sm font-medium text-neutral-700">
-              {query ? '没有找到相关闲置' : '这个分类还没有闲置'}
-            </p>
-            <p className="mt-1 text-xs text-neutral-400">
-              {query ? '换个关键词试试，或者发布一条求购' : '来发布第一件，占个沙发'}
-            </p>
-            <Link
-              to="/publish"
-              className="mt-4 inline-block rounded-full bg-brand px-5 py-2 text-sm font-semibold text-black"
-            >
-              去发布
-            </Link>
-          </div>
+          <EmptyState
+            icon={query ? '🔍' : '🫙'}
+            title={query ? '没有找到相关闲置' : '这个分类还没有闲置'}
+            description={query ? '换个关键词试试，或者发布一条求购' : '来发布第一件，占个沙发'}
+            action={
+              <Link
+                to="/publish"
+                className="inline-block rounded-full bg-brand px-5 py-2 text-sm font-semibold text-black"
+              >
+                去发布
+              </Link>
+            }
+          />
         ) : (
           <div className="grid grid-cols-2 gap-3">
-            {filtered.map((item) => (
-              <ItemCard key={item.id} item={item} />
+            {filtered.map((item, index) => (
+              <div
+                key={item.id}
+                className="card-enter"
+                style={{ animationDelay: `${Math.min(index, 10) * 35}ms` }}
+              >
+                <ItemCard item={item} />
+              </div>
             ))}
           </div>
         )}

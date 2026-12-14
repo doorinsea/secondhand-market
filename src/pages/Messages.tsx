@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { chatApi } from '../api'
+import { EmptyState } from '../components/ui/EmptyState'
+import { Skeleton } from '../components/ui/Skeleton'
 import { useItems } from '../store/ItemsContext'
 import type { Conversation } from '../types'
 import { formatListTime } from '../utils'
@@ -47,26 +49,32 @@ export function Messages() {
         {loading ? (
           <div className="space-y-2">
             {Array.from({ length: 4 }).map((_, index) => (
-              <div key={index} className="h-20 animate-pulse rounded-2xl bg-white" />
+              <div key={index} className="flex items-center gap-3 rounded-2xl bg-white p-3">
+                <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-1/3" />
+                  <Skeleton className="h-3 w-2/3" />
+                </div>
+              </div>
             ))}
           </div>
         ) : conversations.length === 0 ? (
-          <div className="rounded-2xl bg-white px-6 py-14 text-center">
-            <p className="text-4xl">💬</p>
-            <p className="mt-3 text-sm text-neutral-600">还没有对话</p>
-            <p className="mt-1 text-xs text-neutral-400">
-              在商品详情页点「联系卖家」，对话会出现在这里
-            </p>
-            <Link
-              to="/"
-              className="mt-4 inline-block rounded-full bg-brand px-5 py-2 text-sm font-semibold text-black"
-            >
-              去逛逛
-            </Link>
-          </div>
+          <EmptyState
+            icon="💬"
+            title="还没有对话"
+            description="在商品详情页点「联系卖家」，对话会出现在这里"
+            action={
+              <Link
+                to="/"
+                className="inline-block rounded-full bg-brand px-5 py-2 text-sm font-semibold text-black"
+              >
+                去逛逛
+              </Link>
+            }
+          />
         ) : (
           <div className="space-y-2">
-            {conversations.map((conversation) => {
+            {conversations.map((conversation, index) => {
               const item = items.find((entry) => entry.id === conversation.itemId)
               const otherName =
                 conversation.buyerId === 'me'
@@ -82,7 +90,8 @@ export function Messages() {
                 <Link
                   key={conversation.id}
                   to={`/chat/${conversation.id}`}
-                  className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm"
+                  className="card-enter pressable flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm"
+                  style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
                 >
                   <div className="relative shrink-0">
                     <span className="flex h-11 w-11 items-center justify-center rounded-full bg-neutral-100 text-xl">

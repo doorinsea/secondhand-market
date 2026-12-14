@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { chatApi, sellerApi } from '../api'
 import { useToast } from '../components/Toast'
+import { EmptyState } from '../components/ui/EmptyState'
 import { useItems } from '../store/ItemsContext'
 import { categoryMeta, type Item, type ItemStatus, type Review } from '../types'
 import { formatPrice } from '../utils'
@@ -150,16 +151,19 @@ export function Mine() {
           <h2 className="mb-2 px-1 text-sm font-semibold">我发布的</h2>
 
           {mine.length === 0 ? (
-            <div className="rounded-2xl bg-white px-6 py-10 text-center">
-              <p className="text-4xl">📦</p>
-              <p className="mt-3 text-sm text-neutral-600">还没有发布过闲置</p>
-              <Link
-                to="/publish"
-                className="mt-4 inline-block rounded-full bg-brand px-5 py-2 text-sm font-semibold text-black"
-              >
-                去发布
-              </Link>
-            </div>
+            <EmptyState
+              icon="📦"
+              title="还没有发布过闲置"
+              description="拍张照片、写个标题，就能上架"
+              action={
+                <Link
+                  to="/publish"
+                  className="inline-block rounded-full bg-brand px-5 py-2 text-sm font-semibold text-black"
+                >
+                  去发布
+                </Link>
+              }
+            />
           ) : (
             <div className="space-y-2">
               {mine.map((item) => {

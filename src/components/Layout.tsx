@@ -1,5 +1,16 @@
+import { Suspense } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { BottomNav } from './BottomNav'
+import { OfflineBanner } from './OfflineBanner'
+import { Spinner } from './ui/Spinner'
+
+function RouteFallback() {
+  return (
+    <div className="flex min-h-[60vh] items-center justify-center">
+      <Spinner />
+    </div>
+  )
+}
 
 export function Layout() {
   const { pathname } = useLocation()
@@ -7,8 +18,13 @@ export function Layout() {
 
   return (
     <div className="relative mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-[#f4f4f5] shadow-[0_0_40px_rgba(0,0,0,0.08)]">
+      <OfflineBanner />
       <main className={`flex-1 ${hideNav ? '' : 'pb-20'}`}>
-        <Outlet />
+        <Suspense fallback={<RouteFallback />}>
+          <div key={pathname} className="page-enter">
+            <Outlet />
+          </div>
+        </Suspense>
       </main>
       {!hideNav && <BottomNav />}
     </div>

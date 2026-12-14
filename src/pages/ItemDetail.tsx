@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { chatApi, sellerApi } from '../api'
 import { useToast } from '../components/Toast'
+import { Skeleton } from '../components/ui/Skeleton'
 import { useItems } from '../store/ItemsContext'
 import { categoryMeta, CONDITION_LABEL, creditOf, type SellerProfile } from '../types'
 import { formatPrice, timeAgo } from '../utils'
@@ -33,8 +34,20 @@ export function ItemDetail() {
 
   if (loading) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-white">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-neutral-200 border-t-black" />
+      <div className="flex min-h-dvh flex-col bg-white">
+        <Skeleton className="aspect-square w-full rounded-none" />
+        <div className="space-y-3 p-4">
+          <Skeleton className="h-7 w-28" />
+          <Skeleton className="h-5 w-3/4" />
+          <div className="flex gap-2">
+            <Skeleton className="h-6 w-16 rounded-full" />
+            <Skeleton className="h-6 w-16 rounded-full" />
+            <Skeleton className="h-6 w-20 rounded-full" />
+          </div>
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-20 w-full rounded-2xl" />
+        </div>
       </div>
     )
   }

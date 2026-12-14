@@ -1,8 +1,10 @@
+import { memo } from 'react'
 import { Link } from 'react-router-dom'
 import { categoryMeta, CONDITION_LABEL, type Item } from '../types'
 import { formatPrice } from '../utils'
+import { FadeImage } from './ui/FadeImage'
 
-export function ItemCard({ item }: { item: Item }) {
+export const ItemCard = memo(function ItemCard({ item }: { item: Item }) {
   const meta = categoryMeta(item.category)
   const cover = item.images[0]
   const sold = item.status === 'sold'
@@ -14,11 +16,12 @@ export function ItemCard({ item }: { item: Item }) {
     >
       <div className={`relative aspect-square w-full bg-gradient-to-br ${meta.gradient}`}>
         {cover ? (
-          <img
+          <FadeImage
             src={cover}
             alt={item.title}
-            loading="lazy"
             className={`h-full w-full object-cover ${sold ? 'grayscale' : ''}`}
+            wrapperClassName={`h-full w-full bg-gradient-to-br ${meta.gradient}`}
+            fallback={item.cover}
           />
         ) : (
           <div
@@ -70,4 +73,4 @@ export function ItemCard({ item }: { item: Item }) {
       </div>
     </Link>
   )
-}
+})

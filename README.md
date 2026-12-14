@@ -76,6 +76,7 @@ src/
 │   ├── index.ts        # 前后端唯一契约层（ItemApi / ChatApi / SellerApi）
 │   └── mock.ts         # localStorage 的 mock 实现
 ├── components/         # Layout / BottomNav / ItemCard / CategoryTabs / Toast
+│   └── ui/             # Skeleton / EmptyState / FadeImage / Spinner
 ├── data/
 │   ├── seed.ts         # 13 件演示商品（含 2 件已售出、1 件“我”发布的）
 │   ├── sellers.ts      # 13 个卖家资料 + 15 条买家评价
@@ -86,7 +87,15 @@ src/
 ├── utils.ts            # 时间、价格格式化
 ├── App.tsx
 ├── main.tsx
-└── index.css           # Tailwind 入口 + 主题色
+└── index.css           # Tailwind 入口 + 主题色 + 动效
+
+public/
+├── manifest.webmanifest  # PWA 清单
+├── sw.js                 # Service Worker（离线缓存）
+└── icons/                # 192 / 512 / maskable 图标
+
+scripts/
+└── make-icons.py         # 用 Pillow 生成 PWA 图标
 ```
 
 ## 给后端同学的接口契约
@@ -219,6 +228,23 @@ interface Message { /* conversationId、fromId、text、createdAt */ }
 ### 演示模式
 
 聊天页发送消息后，会等约 0.9 秒模拟对方自动回复（按关键词匹配价格、包邮、交易方式等话术）。页面顶部有「演示模式」标注，接真实后端后删掉 `simulateReply` 即可。
+
+## 前端优化
+
+- **设计系统**：`components/ui/` 提供 Skeleton、EmptyState、FadeImage、Spinner；首页、详情、消息、我的统一使用骨架屏与空状态。
+- **微交互**：页面切换 `.page-enter`、商品卡片交错入场 `.card-enter`、弹层 `.pop-in`、骨架 shimmer、图片加载淡入；同时支持 `prefers-reduced-motion` 关闭动画。
+- **状态完整性**：加载骨架、空态、错误边界（`ErrorBoundary`）、离线提示条（`OfflineBanner`）。
+- **性能**：路由级 `React.lazy` 代码分割，主包约 92.7 KB（gzip），各页面按需加载；`ItemCard` 使用 `memo`；图片 `loading="lazy"` + `decoding="async"` + 淡入；错误兜底占位。
+- **PWA**：`manifest.webmanifest` + Service Worker（应用外壳缓存、静态资源缓存优先、离线回退到 `index.html`），在 `127.0.0.1` / HTTPS 下可安装为桌面应用，断网仍能打开已缓存的页面。
+
+### 构建产物（参考）
+
+```
+dist/assets/index-*.js     287 KB (gzip 92.7 KB)   主包
+dist/assets/Home-*.js      3.9 KB                  按需
+dist/assets/ItemDetail-*.js 6.6 KB                 按需
+dist/assets/Mine-*.js      7.5 KB                  按需
+```
 
 ## 已实现 / 未实现
 

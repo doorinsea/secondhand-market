@@ -1,4 +1,4 @@
-const VERSION = 'xianyu-mvp-v1'
+const VERSION = 'xianyu-mvp-v2'
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest']
 
 self.addEventListener('install', (event) => {
@@ -27,6 +27,9 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
+
+  // 接口请求不缓存，始终走网络
+  if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return
 
   // 页面导航：网络优先，离线时回退到缓存的应用外壳
   if (request.mode === 'navigate') {

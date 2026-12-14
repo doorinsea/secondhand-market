@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { createApp } from './app.ts'
+import { seedDemoData } from './seed.ts'
 
 const port = Number(process.env.MARKET_PORT ?? 3001)
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -15,6 +16,7 @@ const databasePath = process.env.MARKET_DB_PATH
 mkdirSync(dirname(databasePath), { recursive: true })
 const db = new DatabaseSync(databasePath)
 const app = createApp(db, join(dirname(databasePath), 'uploads'))
+await seedDemoData(db)
 if (process.env.MARKET_TRUST_PROXY === '1') app.set('trust proxy', 'loopback')
 
 const server = app.listen(port, '127.0.0.1', () => {

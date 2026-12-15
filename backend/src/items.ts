@@ -108,7 +108,8 @@ export function createItemsRouter(db: DatabaseSync, uploadsDirectory: string) {
   const findBySeller = db.prepare(`${selectItems} WHERE i.seller_id = ? ${newestFirst}`)
   const searchItems = db.prepare(`
     ${selectItems}
-    WHERE (? IS NULL OR i.category = ?)
+    WHERE i.status <> 'sold'
+    AND (? IS NULL OR i.category = ?)
     AND (? = '' OR instr(fold_case(i.title), ?) > 0 OR instr(fold_case(i.description), ?) > 0)
     AND (? IS NULL OR i.price_cents >= ?)
     AND (? IS NULL OR i.price_cents <= ?)

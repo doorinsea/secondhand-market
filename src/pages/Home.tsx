@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { aiApi } from '../api/ai'
 import { productApi, productErrorMessage } from '../api/products'
@@ -37,6 +37,11 @@ export function Home() {
     [category, keyword, aiFilter],
   )
   const { data: items = [], loading, error, retry } = useProductQuery(load)
+  useEffect(() => {
+    const feed = new EventSource('/api/listing-events')
+    feed.onmessage = retry
+    return () => feed.close()
+  }, [retry])
 
   const heading = category === 'all' ? '最新上架' : `${categoryMeta(category).label}好物`
 

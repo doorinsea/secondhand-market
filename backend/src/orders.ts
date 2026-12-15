@@ -27,7 +27,7 @@ const selectOrders = `
   JOIN users b ON b.id = o.buyer_id JOIN users s ON s.id = o.seller_id
 `
 
-export function createOrdersRouter(db: DatabaseSync) {
+export function createOrdersRouter(db: DatabaseSync, refreshListings: () => void) {
   const router = Router()
   const itemById = db.prepare('SELECT seller_id AS sellerId, price_cents AS priceCents, status FROM items WHERE id = ?')
   const list = db.prepare(selectOrders + ' WHERE o.buyer_id = ? OR o.seller_id = ? ORDER BY o.created_at DESC, o.rowid DESC')
@@ -95,6 +95,7 @@ export function createOrdersRouter(db: DatabaseSync) {
   router.post('/orders/:id/confirm', (req, res) => {
     const user = requireUser(db, req, res)
     if (!user) return
+    let sold = false
     const order = inTransaction(db, () => {
       const current = orderFor(user.id, req.params.id)
       if (current.status === 'completed') return current
@@ -104,9 +105,13 @@ export function createOrdersRouter(db: DatabaseSync) {
       const sellerTime = current.sellerConfirmedAt ?? (user.id === current.sellerId ? now : null)
       const completed = buyerTime !== null && sellerTime !== null
       confirm.run(buyerTime, sellerTime, completed ? 'completed' : 'pending', completed ? now : null, current.id)
-      if (completed) itemStatus.run('sold', current.itemId)
+      if (completed) {
+        itemStatus.run('sold', current.itemId)
+        sold = true
+      }
       return orderFor(user.id, current.id)
     })
+    if (sold) refreshListings()
     res.json(order)
   })
 

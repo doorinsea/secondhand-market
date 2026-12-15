@@ -10,7 +10,7 @@
 
 1. 在 Railway 的免费工作区创建一个项目和一个空服务，给服务挂载一个持久卷到 `/data`。只运行一个实例。
 2. 在本仓库根目录用 Railway CLI 执行 `railway login`、`railway link`，选中该项目、环境和服务。用 `railway status` 确认目标，再运行 `railway up`。也可在控制台选择部署本仓库对应的分支。
-3. Dockerfile 使用 Node.js 24 构建前端，Express 同时提供网页、API 和聊天。健康检查 `/healthz` 通过后，在服务 Settings → Networking 选择 Generate Domain，使用平台提供的 PORT。
+3. Dockerfile 使用 Node.js 24 构建前端，Express 同时提供网页、API 和聊天。在服务 Settings → Deploy 设置 Healthcheck Path 为 `/healthz`，超时 90 秒。检查通过后，在 Settings → Networking 选择 Generate Domain，使用平台提供的 PORT。
 4. 在两个独立浏览器测试发布、查看图片和聊天。重启服务后确认商品、图片仍在。后续更新使用同一服务和挂载卷，删除卷前先备份数据库和图片。
 
 容器设置 `MARKET_CLOUD=1`，从 Railway 提供的 `RAILWAY_VOLUME_MOUNT_PATH` 读取挂载目录。缺少挂载变量时拒绝启动。SQLite 和上传文件分别位于 `/data/market.sqlite` 和 `/data/uploads/`。云端跳过演示账号初始化，不需要另开 Vite 或 Caddy。

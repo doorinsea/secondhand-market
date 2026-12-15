@@ -1,5 +1,9 @@
 # 闲置换换 · 校园二手交易平台
 
+**[访问闲置换换在线演示](https://market-production-0e02ae9a.up.railway.app/)**
+
+多台设备通过这个网址共享商品和订单数据。首次访问请注册测试账号，演示时请勿填写真实联系方式。
+
 校园闲置支持发布、浏览、联系卖家、下单和交易双方互评。
 
 前端使用 React、Vite 和 TypeScript，后端使用 Express 和 SQLite。

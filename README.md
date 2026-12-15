@@ -1,6 +1,6 @@
 # 闲置换换 · 校园二手交易平台
 
-**[访问闲置换换在线演示](https://market-production-0e02ae9a.up.railway.app/)**
+**在线演示网址**　<https://market-production-0e02ae9a.up.railway.app/>
 
 > **在线访问和小组联调请直接点击上方链接。** 原本的本地启动流程不适用于公网网站。无需下载代码、安装 Node.js、运行启动命令或双击 `打开预览.cmd`。本地账号和商品不会同步到公网。
 

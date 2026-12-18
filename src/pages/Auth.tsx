@@ -7,7 +7,7 @@ const fieldClass = 'w-full rounded-xl border border-neutral-200 bg-neutral-50 px
 const switchLinkClass = 'ml-2 font-semibold text-neutral-900 underline decoration-brand-deep decoration-2 underline-offset-4'
 
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
-  const { user, loading, login } = useAuth()
+  const { user, loading, login, register } = useAuth()
   const navigate = useNavigate()
   const { state } = useLocation()
   const requested: unknown = state?.returnTo
@@ -23,6 +23,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [confirmation, setConfirmation] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
 
   if (user) return <Navigate to={destination} replace />
 
@@ -40,8 +41,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     try {
       const name = username.trim()
       if (registering) {
-        const account = await authApi.register({ username: name, password })
-        navigate('/login', { replace: true, state: { registeredUsername: account.username, returnTo: destination } })
+        await register(name, password)
+        navigate(destination, { replace: true })
       } else {
         await login(name, password)
         navigate(destination, { replace: true })
@@ -96,12 +97,22 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
               </div>
 
               <div>
-                <label htmlFor="auth-password" className="mb-1.5 block text-sm font-semibold">密码</label>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label htmlFor="auth-password" className="block text-sm font-semibold">密码</label>
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((value) => !value)}
+                    className="text-xs font-medium text-neutral-500 underline underline-offset-2"
+                    aria-pressed={showPassword}
+                  >
+                    {showPassword ? '隐藏密码' : '显示密码'}
+                  </button>
+                </div>
                 <input
                   className={fieldClass}
                   id="auth-password"
                   name="password"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   autoComplete={registering ? 'new-password' : 'current-password'}
                   minLength={registering ? 8 : undefined}
                   maxLength={128}

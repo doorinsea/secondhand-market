@@ -3,12 +3,24 @@ import { Link } from 'react-router-dom'
 import { marketApi, type Order } from '../api/market'
 import { productErrorMessage } from '../api/products'
 import { AccountGate } from '../components/AccountGate'
+import { useToast } from '../components/Toast'
 import { useProductQuery } from '../store/useProductQuery'
 import { formatPrice, timeAgo } from '../utils'
 
 const statusLabel = { pending: '待双方确认', completed: '已完成', cancelled: '已取消' }
 const mainButton = 'rounded-full bg-brand px-4 py-2 text-sm font-semibold disabled:opacity-50'
 const lightButton = 'rounded-full border border-neutral-200 px-4 py-2 text-sm font-semibold disabled:opacity-50'
+
+type OrderFilter = 'all' | 'buy' | 'sell' | 'pending' | 'completed' | 'cancelled'
+
+const filters: { id: OrderFilter; label: string }[] = [
+  { id: 'all', label: '全部' },
+  { id: 'buy', label: '我买的' },
+  { id: 'sell', label: '我卖的' },
+  { id: 'pending', label: '待确认' },
+  { id: 'completed', label: '已完成' },
+  { id: 'cancelled', label: '已取消' },
+]
 
 export function Orders() {
   return (
@@ -23,8 +35,42 @@ export function Orders() {
 }
 
 function OrderList({ userId }: { userId: string }) {
+  const { show } = useToast()
   const { data: orders = [], loading, error, retry } = useProductQuery(marketApi.orders)
+  const [filter, setFilter] = useState<OrderFilter>('all')
+  const [confirming, setConfirming] = useState(false)
   const pending = orders.some((order) => order.status === 'pending')
+
+  const visible = orders.filter((order) => {
+    if (filter === 'buy') return order.buyerId === userId
+    if (filter === 'sell') return order.sellerId === userId
+    if (filter === 'pending' || filter === 'completed' || filter === 'cancelled') {
+      return order.status === filter
+    }
+    return true
+  })
+
+  const toConfirm = orders.filter((order) => {
+    if (order.status !== 'pending') return false
+    const mine = order.buyerId === userId ? order.buyerConfirmedAt : order.sellerConfirmedAt
+    return !mine
+  })
+
+  async function confirmAll() {
+    if (confirming || toConfirm.length === 0) return
+    setConfirming(true)
+    try {
+      for (const order of toConfirm) {
+        await marketApi.orderAction(order.id, 'confirm')
+      }
+      show(`已确认 ${toConfirm.length} 笔订单`)
+    } catch (cause) {
+      show(productErrorMessage(cause))
+    } finally {
+      setConfirming(false)
+      retry()
+    }
+  }
 
   useEffect(() => {
     window.addEventListener('focus', retry)
@@ -37,19 +83,49 @@ function OrderList({ userId }: { userId: string }) {
 
   return (
     <div className="space-y-3 p-4">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="no-scrollbar flex gap-1 overflow-x-auto">
+          {filters.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              onClick={() => setFilter(entry.id)}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium ${
+                filter === entry.id
+                  ? 'bg-black text-white'
+                  : 'bg-white text-neutral-600 ring-1 ring-black/5'
+              }`}
+            >
+              {entry.label}
+            </button>
+          ))}
+        </div>
         <button onClick={retry} type="button" className="text-sm font-semibold underline">刷新订单</button>
       </div>
+
+      {toConfirm.length > 0 && (
+        <button
+          type="button"
+          disabled={confirming}
+          onClick={() => void confirmAll()}
+          className="pressable w-full rounded-full bg-brand py-2 text-sm font-semibold text-black disabled:opacity-60"
+        >
+          {confirming ? '确认中…' : `一键确认我的 ${toConfirm.length} 笔待确认订单`}
+        </button>
+      )}
+
       {loading && <p role="status" className="text-sm text-neutral-600">正在加载订单…</p>}
       {error ? <p role="alert" className="rounded-2xl bg-white p-4 text-sm text-red-700">{productErrorMessage(error)}</p> : (
-        !loading && !orders.length ? <p className="rounded-2xl bg-white p-5 text-sm text-neutral-600">你还没有订单</p> :
-          orders.map((order) => <OrderCard key={order.id} order={order} userId={userId} refresh={retry} />)
+        !loading && !visible.length
+          ? <p className="rounded-2xl bg-white p-5 text-sm text-neutral-600">{orders.length ? '这个筛选下没有订单' : '你还没有订单'}</p>
+          : visible.map((order) => <OrderCard key={order.id} order={order} userId={userId} refresh={retry} />)
       )}
     </div>
   )
 }
 
 function OrderCard({ order, userId, refresh }: { order: Order; userId: string; refresh: () => void }) {
+  const { show } = useToast()
   const buying = userId === order.buyerId
   const otherId = buying ? order.sellerId : order.buyerId
   const otherUsername = buying ? order.sellerUsername : order.buyerUsername
@@ -87,6 +163,7 @@ function OrderCard({ order, userId, refresh }: { order: Order; userId: string; r
     void submit(async () => {
       await marketApi.review(order.id, rating, content.trim())
       setReviewing(false)
+      show('评价成功，感谢反馈')
     })
   }
 
@@ -117,7 +194,7 @@ function OrderCard({ order, userId, refresh }: { order: Order; userId: string; r
         </>
       )}
       {order.status === 'completed' && (
-        order.reviewed ? <p className="text-sm font-medium text-emerald-700">已评价</p> :
+        order.reviewed ? <p className="pop-in text-sm font-medium text-emerald-700">已评价 ✓</p> :
           reviewing ? (
             <form onSubmit={submitReview} className="space-y-2 rounded-xl bg-neutral-50 p-3">
               <fieldset disabled={busy}>

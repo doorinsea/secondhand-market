@@ -177,6 +177,11 @@ test('registers and authenticates a user, then revokes the session on logout', a
   const user = await registration.json()
   assert.deepEqual(user, { id: user.id, username: seller.username })
   assert.equal(typeof user.id, 'string')
+  const registrationCookie = registration.headers.get('Set-Cookie')
+  assert(registrationCookie && registrationCookie.includes('HttpOnly'))
+  const registeredMe = await api.request('/api/auth/me', 'GET', undefined, registrationCookie.split(';', 1)[0])
+  assert.equal(registeredMe.status, 200)
+  assert.deepEqual(await registeredMe.json(), user)
   assert.equal((await api.request('/api/auth/register', 'POST', seller)).status, 409)
   assert.equal((await api.request('/api/auth/login', 'POST', { ...seller, password: 'wrong-password' })).status, 401)
 
@@ -185,7 +190,7 @@ test('registers and authenticates a user, then revokes the session on logout', a
   assert.equal(me.status, 200)
   assert.deepEqual(await me.json(), user)
   assert.equal((await api.request('/api/auth/logout', 'POST', undefined, cookie)).status, 204)
-  assert.equal((await api.request('/api/auth/me', 'GET', undefined, cookie)).status, 401)
+  assert.equal(await (await api.request('/api/auth/me', 'GET', undefined, cookie)).json(), null)
 })
 
 test('publishes an item for the signed-in seller and finds it after reopening SQLite', async (t) => {
@@ -327,4 +332,48 @@ test('filters listings by min and max price', async (t) => {
 
   assert.equal((await api.request('/api/items?minPrice=abc')).status, 400)
   assert.equal((await api.request('/api/items?minPrice=500&maxPrice=100')).status, 400)
+})
+
+test('supports pagination and seller item management', async (t) => {
+  const api = await serve(':memory:')
+  t.after(() => api.close())
+  const { sellerCookie, buyerCookie, item } = await marketFixture(api)
+
+  for (const [index, title] of ['商品甲', '商品乙', '商品丙'].entries()) {
+    const response = await api.request(
+      '/api/items',
+      'POST',
+      { ...paper, title, price: 10 + index },
+      sellerCookie,
+    )
+    assert.equal(response.status, 201)
+  }
+
+  const page1 = await (await api.request('/api/items?limit=2&offset=0')).json()
+  assert.equal(page1.length, 2)
+  const page2 = await (await api.request('/api/items?limit=2&offset=2')).json()
+  assert.equal(page2.length, 2)
+  const ids = [...page1, ...page2].map((entry: { id: string }) => entry.id)
+  assert.equal(new Set(ids).size, 4)
+  assert.equal((await api.request('/api/items?limit=abc')).status, 400)
+
+  const edited = await api.request('/api/items/' + item.id, 'PATCH', { title: '新标题', price: 12.5 }, sellerCookie)
+  assert.equal(edited.status, 200)
+  const editedBody = await edited.json()
+  assert.equal(editedBody.title, '新标题')
+  assert.equal(editedBody.price, 12.5)
+  assert.equal((await api.request('/api/items/' + item.id, 'PATCH', { title: '越权' }, buyerCookie)).status, 403)
+
+  const sold = await api.request('/api/items/' + item.id, 'PATCH', { status: 'sold' }, sellerCookie)
+  assert.equal((await sold.json()).status, 'sold')
+  await api.request('/api/items/' + item.id, 'PATCH', { status: 'available' }, sellerCookie)
+
+  const order = await api.request('/api/orders', 'POST', { itemId: item.id, expectedPriceCents: 1250 }, buyerCookie)
+  assert.equal(order.status, 201)
+  assert.equal((await api.request('/api/items/' + item.id, 'PATCH', { title: '交易中修改' }, sellerCookie)).status, 409)
+  assert.equal((await api.request('/api/items/' + item.id, 'DELETE', undefined, sellerCookie)).status, 409)
+
+  const fresh = await (await api.request('/api/items', 'POST', { ...paper, title: '待删除商品', price: 5 }, sellerCookie)).json()
+  assert.equal((await api.request('/api/items/' + fresh.id, 'DELETE', undefined, sellerCookie)).status, 204)
+  assert.equal((await api.request('/api/items/' + fresh.id)).status, 404)
 })

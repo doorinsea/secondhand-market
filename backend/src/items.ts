@@ -57,6 +57,15 @@ function isCategory(value: unknown): value is keyof typeof categoryCovers {
   return typeof value === 'string' && Object.hasOwn(categoryCovers, value)
 }
 
+/** 分页参数：undefined 表示不限（limit）或从 0 开始（offset） */
+function readPageNumber(value: unknown, max: number): number | null | 'invalid' {
+  if (value === undefined) return null
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) return 'invalid'
+  const number = Number(value)
+  if (!Number.isSafeInteger(number) || number < 0 || number > max) return 'invalid'
+  return number
+}
+
 /** 价格筛选参数：元，最多两位小数；undefined 表示不限，'invalid' 表示格式错误 */
 function readPriceQuery(value: unknown): number | null | 'invalid' {
   if (value === undefined) return null
@@ -113,15 +122,22 @@ export function createItemsRouter(db: DatabaseSync, uploadsDirectory: string) {
     AND (? IS NULL OR i.price_cents >= ?)
     AND (? IS NULL OR i.price_cents <= ?)
     ${newestFirst}
+    LIMIT ? OFFSET ?
   `)
   const insertItem = db.prepare(`
     INSERT INTO items (id, seller_id, title, description, price_cents, category, condition,
                        images_json, cover, contact, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
+  const updateItem = db.prepare(`
+    UPDATE items SET title = ?, description = ?, price_cents = ?, category = ?, condition = ?,
+                     cover = ?, contact = ?, status = ?
+    WHERE id = ?
+  `)
+  const deleteItem = db.prepare('DELETE FROM items WHERE id = ?')
 
   router.get('/items', (req, res) => {
-    const { q, category, minPrice, maxPrice } = req.query
+    const { q, category, minPrice, maxPrice, limit, offset } = req.query
     if (q !== undefined && (typeof q !== 'string' || q.length > 100)) {
       return sendError(res, 400, 'INVALID_QUERY', '搜索关键词必须是最多 100 字符的文本')
     }
@@ -136,6 +152,11 @@ export function createItemsRouter(db: DatabaseSync, uploadsDirectory: string) {
     if (minCents !== null && maxCents !== null && minCents > maxCents) {
       return sendError(res, 400, 'INVALID_PRICE_RANGE', '最低价不能高于最高价')
     }
+    const pageLimit = readPageNumber(limit, 100)
+    const pageOffset = readPageNumber(offset, 1_000_000)
+    if (pageLimit === 'invalid' || pageOffset === 'invalid') {
+      return sendError(res, 400, 'INVALID_PAGE', '分页参数需要是整数')
+    }
     const keyword = q?.trim().toLowerCase() ?? ''
     const filter = isCategory(category) ? category : null
     const rows = searchItems.all(
@@ -148,6 +169,8 @@ export function createItemsRouter(db: DatabaseSync, uploadsDirectory: string) {
       minCents,
       maxCents,
       maxCents,
+      pageLimit === null ? -1 : pageLimit,
+      pageOffset ?? 0,
     ) as unknown as ItemRow[]
     res.json(rows.map(toItem))
   })
@@ -156,6 +179,55 @@ export function createItemsRouter(db: DatabaseSync, uploadsDirectory: string) {
     const row = findById.get(req.params.id) as unknown as ItemRow | undefined
     if (!row) return sendError(res, 404, 'ITEM_NOT_FOUND', '找不到该商品')
     res.json(toItem(row))
+  })
+
+  router.patch('/items/:id', (req, res) => {
+    const user = requireUser(db, req, res)
+    if (!user) return
+    const body = (req.body ?? {}) as Record<string, unknown>
+    const item = inTransaction(db, () => {
+      const row = findById.get(req.params.id) as unknown as ItemRow | undefined
+      if (!row) throw new ApiError(404, 'ITEM_NOT_FOUND', '找不到该商品')
+      if (row.sellerId !== user.id) throw new ApiError(403, 'FORBIDDEN', '只有卖家可以修改商品')
+      if (row.status === 'reserved') throw new ApiError(409, 'ITEM_TRADING', '商品交易中，暂不能修改')
+      if (body.status !== undefined && body.status !== 'available' && body.status !== 'sold') {
+        throw new ApiError(400, 'INVALID_STATUS', '商品状态只能是在售或已售出')
+      }
+      const next = readItem({
+        title: body.title !== undefined ? body.title : row.title,
+        description: body.description !== undefined ? body.description : row.description,
+        price: body.price !== undefined ? body.price : row.priceCents / 100,
+        category: body.category !== undefined ? body.category : row.category,
+        condition: body.condition !== undefined ? body.condition : row.condition,
+        cover: body.cover !== undefined ? body.cover : row.cover,
+        contact: body.contact !== undefined ? body.contact : row.contact ?? undefined,
+      })
+      if (!next) throw new ApiError(400, 'INVALID_ITEM', '请检查标题、描述、价格、分类、成色或联系方式')
+      const status = (body.status as string | undefined) ?? row.status
+      const cover = next.category !== row.category ? categoryCovers[next.category] : next.cover
+      updateItem.run(next.title, next.description, next.priceCents, next.category, next.condition, cover, next.contact, status, row.id)
+      return findById.get(row.id) as unknown as ItemRow
+    })
+    res.json(toItem(item))
+  })
+
+  router.delete('/items/:id', (req, res) => {
+    const user = requireUser(db, req, res)
+    if (!user) return
+    inTransaction(db, () => {
+      const row = findById.get(req.params.id) as unknown as ItemRow | undefined
+      if (!row) throw new ApiError(404, 'ITEM_NOT_FOUND', '找不到该商品')
+      if (row.sellerId !== user.id) throw new ApiError(403, 'FORBIDDEN', '只有卖家可以删除商品')
+      const refs = db.prepare(`
+        SELECT (SELECT COUNT(*) FROM orders WHERE item_id = ?) +
+               (SELECT COUNT(*) FROM conversations WHERE item_id = ?) AS total
+      `).get(row.id, row.id) as { total: number }
+      if (refs.total > 0) {
+        throw new ApiError(409, 'ITEM_IN_USE', '该商品有交易或聊天记录，不能删除，可以改为已售出')
+      }
+      deleteItem.run(row.id)
+    })
+    res.sendStatus(204)
   })
 
   router.patch('/items/:id/price', (req, res) => {

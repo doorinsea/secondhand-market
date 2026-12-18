@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { aiApi } from '../api/ai'
 import { productApi, productErrorMessage } from '../api/products'
@@ -6,8 +6,9 @@ import { CategoryTabs } from '../components/CategoryTabs'
 import { ItemCard } from '../components/ItemCard'
 import { EmptyState } from '../components/ui/EmptyState'
 import { Skeleton } from '../components/ui/Skeleton'
-import { useProductQuery } from '../store/useProductQuery'
-import { categoryMeta, type Category } from '../types'
+import { categoryMeta, type Category, type Item } from '../types'
+
+const PAGE_SIZE = 8
 
 interface AiFilter {
   category: Category | null
@@ -23,20 +24,62 @@ export function Home() {
   const [aiLoading, setAiLoading] = useState(false)
   const keyword = query.trim()
 
-  const load = useCallback(
-    (signal: AbortSignal) =>
-      productApi.list(
-        {
-          category,
-          q: keyword,
-          minPrice: aiFilter?.minPrice || undefined,
-          maxPrice: aiFilter?.maxPrice || undefined,
-        },
-        signal,
-      ),
-    [category, keyword, aiFilter],
-  )
-  const { data: items = [], loading, error, retry } = useProductQuery(load)
+  const [items, setItems] = useState<Item[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const [hasMore, setHasMore] = useState(false)
+  const [reloadTick, setReloadTick] = useState(0)
+
+  const minPrice = aiFilter?.minPrice || undefined
+  const maxPrice = aiFilter?.maxPrice || undefined
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoading(true)
+    setError(null)
+    productApi
+      .list(
+        { category, q: keyword, minPrice, maxPrice, limit: PAGE_SIZE, offset: 0 },
+        controller.signal,
+      )
+      .then((data) => {
+        if (controller.signal.aborted) return
+        setItems(data)
+        setHasMore(data.length === PAGE_SIZE)
+      })
+      .catch((cause) => {
+        if (controller.signal.aborted) return
+        if (cause instanceof DOMException && cause.name === 'AbortError') return
+        setError(cause)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
+  }, [category, keyword, minPrice, maxPrice, reloadTick])
+
+  const retry = useCallback(() => setReloadTick((tick) => tick + 1), [])
+
+  async function loadMore() {
+    if (loadingMore || !hasMore || loading) return
+    setLoadingMore(true)
+    try {
+      const data = await productApi.list(
+        { category, q: keyword, minPrice, maxPrice, limit: PAGE_SIZE, offset: items.length },
+        new AbortController().signal,
+      )
+      setItems((prev) => {
+        const seen = new Set(prev.map((entry) => entry.id))
+        return [...prev, ...data.filter((entry) => !seen.has(entry.id))]
+      })
+      setHasMore(data.length === PAGE_SIZE)
+    } catch {
+      // 保留已有列表，用户可再次点击
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   const heading = category === 'all' ? '最新上架' : `${categoryMeta(category).label}好物`
 
@@ -167,13 +210,13 @@ export function Home() {
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-neutral-800">{heading}</h2>
           {!loading && !error && (
-            <span className="text-[11px] text-neutral-400">{items.length} 件</span>
+            <span className="text-[11px] text-neutral-400">已显示 {items.length} 件</span>
           )}
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-2 gap-3">
-            {Array.from({ length: 6 }).map((_, index) => (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, index) => (
               <div key={index} className="overflow-hidden rounded-2xl bg-white">
                 <Skeleton className="aspect-square w-full rounded-none" />
                 <div className="space-y-2 p-2.5">
@@ -214,17 +257,34 @@ export function Home() {
             }
           />
         ) : (
-          <div className="grid grid-cols-2 gap-3">
-            {items.map((item, index) => (
-              <div
-                key={item.id}
-                className="card-enter"
-                style={{ animationDelay: `${Math.min(index, 10) * 35}ms` }}
-              >
-                <ItemCard item={item} />
-              </div>
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {items.map((item, index) => (
+                <div
+                  key={item.id}
+                  className="card-enter"
+                  style={{ animationDelay: `${Math.min(index, 10) * 35}ms` }}
+                >
+                  <ItemCard item={item} />
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-4 flex justify-center">
+              {hasMore ? (
+                <button
+                  type="button"
+                  onClick={() => void loadMore()}
+                  disabled={loadingMore}
+                  className="pressable rounded-full bg-white px-5 py-2 text-xs font-semibold shadow-sm ring-1 ring-black/5 disabled:opacity-60"
+                >
+                  {loadingMore ? '加载中…' : '加载更多'}
+                </button>
+              ) : (
+                <p className="text-[11px] text-neutral-400">已经到底了</p>
+              )}
+            </div>
+          </>
         )}
       </section>
     </div>

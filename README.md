@@ -330,32 +330,52 @@ dist/assets/Mine-*.js       7.5 KB                  按需
 
 ## AI 助手
 
-后端 `backend/src/ai.ts` 提供 `POST /api/ai/chat`，目前支持两个和二手交易强绑定的场景：
+后端 `backend/src/ai.ts` 提供 `POST /api/ai/chat`，目前支持三个和二手交易强绑定的场景：
 
 | 场景 | 输入 | 输出 |
 | --- | --- | --- |
 | `publish` | 商品标题 | 描述、参考价区间、分类、成色 |
 | `bargain` | 商品标题、价格、身份（买家/卖家） | 3 条沟通话术 |
+| `search` | 一句自然语言需求 | 分类、关键词、价格区间（模型优先 + 规则兜底） |
 
-- 模型：DashScope `qwen-flash`（可用 `MARKET_AI_MODEL` 覆盖），走 OpenAI 兼容接口
+- 模型：默认 DashScope `qwen-flash`（可用 `MARKET_AI_MODEL` 覆盖），走 OpenAI 兼容接口
 - Key：优先读 `DASHSCOPE_API_KEY` 环境变量，否则读 `%APPDATA%\see\config.env`
 - 超时 12 秒；模型不可用时自动退回模板回复，并把 `provider` 标记为 `fallback`，页面始终可用
-- `GET /api/ai/status` 查看是否已配置 Key
+- `GET /api/ai/status` 查看当前模型与 provider
 - 前端入口：发布页「✨ AI 帮我写」、聊天页「✨ AI 话术」、首页「✨ 用 AI 理解这句话」
+
+### 本地 AI 部署（可选，离线可用）
+
+后端默认走云端，也可以一键切到本地模型（Ollama / LM Studio 等 OpenAI 兼容接口）：
+
+```powershell
+# 1. 安装 Ollama 并拉取小模型（如 Qwen2.5-0.5B）
+ollama pull qwen2.5:0.5b
+
+# 2. 启动后端时指向本地 Ollama 的 OpenAI 兼容地址
+$env:MARKET_AI_BASE_URL = "http://127.0.0.1:11434/v1/chat/completions"
+$env:MARKET_AI_MODEL = "qwen2.5:0.5b"
+$env:MARKET_AI_API_KEY = "local"
+npm.cmd --prefix backend start
+```
+
+- 本地地址（`127.0.0.1` / `localhost`）会被自动识别为 `provider: local`，不需要真实 Key
+- 模型不可用或超时 12 秒仍会自动回退模板回复，断网也能演示
+- 数据不出本机，不依赖云端额度；适合课堂演示「本地 AI 部署」
 
 > 答辩 / 演示用的完整优势与话术见 [docs/项目亮点与演示话术.md](docs/项目亮点与演示话术.md)。
 
 ## 已实现
 
-前端：分类浏览、搜索、商品详情、发布（多图 + 压缩 + 可选联系方式）、我想要、标记售出 / 重新上架、已售出盖章、站内私信、个人主页与信用等级、空态 / 加载态 / 错误态、移动端适配、PWA 离线、AI 发布助手与聊天话术。
+前端：分类浏览、关键词搜索 + AI 智能搜索、分页加载（加载更多）、桌面端宽屏多列、商品详情、发布（多图 + 压缩 + 拖拽上传 + 可选联系方式）、商品管理（编辑 / 标记售出 / 重新上架 / 删除）、我想要、已售出盖章、站内私信、订单筛选与一键确认、个人主页与信用等级、登录 / 注册自动登录与密码可见切换、空态 / 加载态 / 错误态、移动端适配、PWA 离线、AI 发布助手 / 智能搜索 / 聊天话术。
 
-后端（`backend/`）：账号注册登录、商品与图片、订单、实时聊天、互评、SQLite 存储；`deploy/` 提供 Caddy HTTPS 部署配置。
+后端（`backend/`）：账号注册登录（注册即登录）、商品与图片（编辑 / 状态 / 删除 / 分页 / 价格筛选）、订单、实时聊天、互评、SQLite 存储；`deploy/` 提供 Caddy HTTPS 部署配置。
 
 UI 工程：设计系统组件、页面过渡 / 卡片入场 / 骨架 shimmer、路由级代码分割、图片懒加载淡入、ErrorBoundary、离线提示条。
 
 ## 未实现 / 可继续
 
-支付、收藏、举报拉黑、分页 / 上拉加载、AI 智能搜索。
+支付、收藏、举报拉黑、购物车 / 同卖家多件合并下单、AI 搜索接聊天页。
 
 ## 关于“逆向参考”
 

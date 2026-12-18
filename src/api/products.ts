@@ -11,7 +11,10 @@ export class ProductError extends Error {
 
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch('/api' + path, { ...options, credentials: 'same-origin' })
-  if (response.ok) return response.json()
+  if (response.ok) {
+    if (response.status === 204) return undefined as T
+    return response.json()
+  }
 
   const payload = await response.json().catch(() => null)
   const message: unknown = payload?.error?.message
@@ -22,12 +25,14 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
 }
 
 export const productApi = {
-  list({ category, q, minPrice, maxPrice }: ListQuery, signal: AbortSignal) {
+  list({ category, q, minPrice, maxPrice, limit, offset }: ListQuery, signal: AbortSignal) {
     const query = new URLSearchParams()
     if (category && category !== 'all') query.set('category', category)
     if (q) query.set('q', q)
     if (minPrice && minPrice > 0) query.set('minPrice', String(minPrice))
     if (maxPrice && maxPrice > 0) query.set('maxPrice', String(maxPrice))
+    if (limit && limit > 0) query.set('limit', String(limit))
+    if (offset && offset > 0) query.set('offset', String(offset))
     return request<Item[]>('/items?' + query, { signal })
   },
   get(id: string, signal: AbortSignal) {
@@ -43,6 +48,21 @@ export const productApi = {
     }
     images.forEach((image, index) => body.append('images', image, `photo-${index + 1}.jpg`))
     return request<Item>('/items', { method: 'POST', body })
+  },
+  update(
+    id: string,
+    input: Partial<
+      Pick<Item, 'title' | 'description' | 'price' | 'category' | 'condition' | 'contact' | 'status'>
+    >,
+  ) {
+    return request<Item>('/items/' + encodeURIComponent(id), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    })
+  },
+  remove(id: string) {
+    return request<void>('/items/' + encodeURIComponent(id), { method: 'DELETE' })
   },
 }
 

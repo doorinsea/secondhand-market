@@ -4,10 +4,21 @@ import { join } from 'node:path'
 import { Router } from 'express'
 import { sendError } from './http.ts'
 
-const DASHSCOPE_URL =
+const DEFAULT_CHAT_URL =
   'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions'
-const MODEL = process.env.MARKET_AI_MODEL ?? 'qwen-flash'
+const DEFAULT_MODEL = 'qwen-flash'
 const TIMEOUT_MS = 12000
+
+function chatConfig() {
+  const url = process.env.MARKET_AI_BASE_URL?.trim() || DEFAULT_CHAT_URL
+  const model = process.env.MARKET_AI_MODEL?.trim() || DEFAULT_MODEL
+  const local = /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:\/|$)/.test(url)
+  return { url, model, local }
+}
+
+function providerOf(): 'dashscope' | 'local' {
+  return chatConfig().local ? 'local' : 'dashscope'
+}
 
 const categories = new Set(['life', 'digital', 'study', 'other'])
 const conditions = new Set(['new', 'like-new', 'good', 'fair'])
@@ -18,12 +29,12 @@ type PublishResult = {
   priceHigh: number
   category: 'life' | 'digital' | 'study' | 'other'
   condition: 'new' | 'like-new' | 'good' | 'fair'
-  provider: 'dashscope' | 'fallback'
+  provider: 'dashscope' | 'local' | 'fallback'
 }
 
 type BargainResult = {
   lines: string[]
-  provider: 'dashscope' | 'fallback'
+  provider: 'dashscope' | 'local' | 'fallback'
 }
 
 type SearchResult = {
@@ -31,10 +42,10 @@ type SearchResult = {
   keyword: string
   minPrice: number
   maxPrice: number
-  provider: 'dashscope' | 'fallback'
+  provider: 'dashscope' | 'local' | 'fallback'
 }
 
-async function readApiKey(): Promise<string | null> {
+async function readDashscopeKey(): Promise<string | null> {
   if (process.env.DASHSCOPE_API_KEY) return process.env.DASHSCOPE_API_KEY
   const candidates = [join(homedir(), 'AppData', 'Roaming', 'see', 'config.env')]
   for (const path of candidates) {
@@ -50,18 +61,27 @@ async function readApiKey(): Promise<string | null> {
   return null
 }
 
-async function callModel(system: string, user: string, temperature = 0.7): Promise<string> {
-  const key = await readApiKey()
-  if (!key) throw new Error('missing DASHSCOPE_API_KEY')
+/** 本地 Ollama / LM Studio 不需要 key；云端默认使用 DashScope 的 key */
+async function resolveApiKey(): Promise<string | null> {
+  const explicit = process.env.MARKET_AI_API_KEY?.trim()
+  if (explicit) return explicit
+  if (chatConfig().local) return 'local'
+  return readDashscopeKey()
+}
 
-  const response = await fetch(DASHSCOPE_URL, {
+async function callModel(system: string, user: string, temperature = 0.7): Promise<string> {
+  const key = await resolveApiKey()
+  if (!key) throw new Error('missing AI API key')
+  const { url, model } = chatConfig()
+
+  const response = await fetch(url, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${key}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: MODEL,
+      model,
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: user },
@@ -151,7 +171,7 @@ async function handlePublish(title: string): Promise<PublishResult> {
     priceHigh: Math.round(priceHigh),
     category: category ?? 'other',
     condition: condition ?? 'good',
-    provider: 'dashscope',
+    provider: providerOf(),
   }
 }
 
@@ -227,7 +247,7 @@ async function handleSearch(query: string): Promise<SearchResult> {
       modelKeyword.replace(/^\d+\s*/, '').replace(/以内|以下|元|块/g, '').trim() || rule.keyword,
     minPrice: modelMin > 0 ? Math.round(modelMin) : rule.minPrice,
     maxPrice: modelMax > 0 ? Math.round(modelMax) : rule.maxPrice,
-    provider: 'dashscope',
+    provider: providerOf(),
   }
 }
 
@@ -250,15 +270,20 @@ async function handleBargain(
     : []
 
   if (lines.length === 0) return fallbackBargain(role)
-  return { lines, provider: 'dashscope' }
+  return { lines, provider: providerOf() }
 }
 
 export function createAiRouter() {
   const router = Router()
 
   router.get('/status', async (_req, res) => {
-    const key = await readApiKey()
-    res.json({ available: Boolean(key), model: MODEL })
+    const key = await resolveApiKey()
+    const config = chatConfig()
+    res.json({
+      available: Boolean(key),
+      model: config.model,
+      provider: config.local ? 'local' : 'dashscope',
+    })
   })
 
   router.post('/chat', async (req, res) => {

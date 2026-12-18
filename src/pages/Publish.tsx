@@ -61,6 +61,8 @@ export function Publish() {
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [processingImages, setProcessingImages] = useState(false)
+  const [imageProgress, setImageProgress] = useState<{ done: number; total: number } | null>(null)
+  const [dragOver, setDragOver] = useState(false)
   const [aiLoading, setAiLoading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -73,13 +75,19 @@ export function Publish() {
     }
     const picked = Array.from(fileList).slice(0, remain)
     setProcessingImages(true)
+    setImageProgress({ done: 0, total: picked.length })
     try {
-      const results = await Promise.all(picked.map(compressImage))
+      const results: Blob[] = []
+      for (let index = 0; index < picked.length; index += 1) {
+        results.push(await compressImage(picked[index]))
+        setImageProgress({ done: index + 1, total: picked.length })
+      }
       setImages((prev) => [...prev, ...results])
     } catch {
       show('图片处理失败，换一张试试')
     } finally {
       setProcessingImages(false)
+      setImageProgress(null)
     }
   }
 
@@ -170,7 +178,21 @@ export function Publish() {
           )}
         </section>
       ) : <form onSubmit={handleSubmit} className="space-y-3 p-3">
-        <section className="rounded-2xl bg-white p-3">
+        <section
+          className={`rounded-2xl bg-white p-3 transition ${
+            dragOver ? 'ring-2 ring-brand' : ''
+          }`}
+          onDragOver={(event) => {
+            event.preventDefault()
+            setDragOver(true)
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={(event) => {
+            event.preventDefault()
+            setDragOver(false)
+            void handleFiles(event.dataTransfer.files)
+          }}
+        >
           <div className="grid grid-cols-3 gap-2">
             {images.map((photo, index) => (
               <div
@@ -220,8 +242,13 @@ export function Publish() {
             }}
           />
           <p className="mt-2 text-[11px] text-neutral-400">
-            最多 9 张，第一张用作封面。图片可选。
+            最多 9 张，第一张用作封面。图片可选，也可以直接拖图片到这里。
           </p>
+          {imageProgress && (
+            <p role="status" className="mt-1 text-[11px] font-medium text-neutral-600">
+              正在处理图片 {imageProgress.done}/{imageProgress.total}…
+            </p>
+          )}
         </section>
 
         <section className="space-y-3 rounded-2xl bg-white p-4">

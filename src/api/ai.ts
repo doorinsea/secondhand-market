@@ -1,15 +1,17 @@
+export type AiProvider = 'dashscope' | 'local' | 'fallback'
+
 export interface AiPublishResult {
   description: string
   priceLow: number
   priceHigh: number
   category: 'life' | 'digital' | 'study' | 'other'
   condition: 'new' | 'like-new' | 'good' | 'fair'
-  provider: 'dashscope' | 'fallback'
+  provider: AiProvider
 }
 
 export interface AiBargainResult {
   lines: string[]
-  provider: 'dashscope' | 'fallback'
+  provider: AiProvider
 }
 
 export interface AiSearchResult {
@@ -17,7 +19,7 @@ export interface AiSearchResult {
   keyword: string
   minPrice: number
   maxPrice: number
-  provider: 'dashscope' | 'fallback'
+  provider: AiProvider
 }
 
 async function chat<T>(scene: string, payload: unknown): Promise<T> {

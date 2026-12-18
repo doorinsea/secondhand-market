@@ -40,6 +40,15 @@ function tokenHash(token: string) {
   return createHash('sha256').update(token).digest('hex')
 }
 
+function startSession(db: DatabaseSync, req: Request, res: Response, user: User) {
+  const token = randomBytes(32).toString('base64url')
+  const now = Date.now()
+  db.prepare('DELETE FROM sessions WHERE expires_at <= ? OR token_hash = ?').run(now, requestTokenHash(req))
+  db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
+    .run(tokenHash(token), user.id, now + sessionLifetime)
+  res.cookie(cookieName, token, { ...cookieOptions, maxAge: sessionLifetime, secure: req.secure })
+}
+
 function requestTokenHash(req: Request) {
   const header = req.headers.cookie ?? ''
   const match = /(?:^|;\s*)market_session=([A-Za-z0-9_-]{43})(?:;|$)/.exec(header)
@@ -86,6 +95,7 @@ export function createAuthRouter(db: DatabaseSync) {
     `).run(id, input.username, input.usernameKey, salt.toString('hex'), hash.toString('hex'))
 
     if (result.changes === 0) return sendError(res, 409, 'USERNAME_TAKEN', '用户名已被使用')
+    startSession(db, req, res, { id, username: input.username })
     res.status(201).json({ id, username: input.username })
   })
 
@@ -103,18 +113,13 @@ export function createAuthRouter(db: DatabaseSync) {
       return sendError(res, 401, 'INVALID_LOGIN', '用户名或密码不正确')
     }
 
-    const token = randomBytes(32).toString('base64url')
-    const now = Date.now()
-    db.prepare('DELETE FROM sessions WHERE expires_at <= ? OR token_hash = ?').run(now, requestTokenHash(req))
-    db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
-      .run(tokenHash(token), user.id, now + sessionLifetime)
-    res.cookie(cookieName, token, { ...cookieOptions, maxAge: sessionLifetime, secure: req.secure })
+    startSession(db, req, res, user)
     res.json({ id: user.id, username: user.username })
   })
 
   router.get('/me', (req, res) => {
-    const user = requireUser(db, req, res)
-    if (user) res.json(user)
+    const user = sessionUser(db, req)
+    res.set('Cache-Control', 'no-store').json(user ?? null)
   })
 
   router.post('/logout', (req, res) => {

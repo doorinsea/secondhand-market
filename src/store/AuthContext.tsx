@@ -6,6 +6,7 @@ interface AuthState {
   loading: boolean
   sessionError: string | null
   login(username: string, password: string): Promise<void>
+  register(username: string, password: string): Promise<void>
   logout(): Promise<void>
 }
 
@@ -36,6 +37,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionError(null)
   }
 
+  async function register(username: string, password: string) {
+    setUser(await authApi.register({ username, password }))
+    setSessionError(null)
+  }
+
   async function logout() {
     await authApi.logout()
     setUser(null)
@@ -43,7 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, sessionError, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, sessionError, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   )

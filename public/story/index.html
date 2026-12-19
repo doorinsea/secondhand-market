@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="/story/">
+  <title>闲置换换 · 前端演进现场</title>
+  <link rel="stylesheet" href="./story.css?v=4">
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">闲</span>
+      <div class="brand-text">
+        <strong>闲置换换</strong>
+        <span>前端演进 · 现场版</span>
+      </div>
+    </div>
+
+    <nav class="stage-nav" aria-label="阶段切换">
+      <button type="button" class="nav-step" data-goto="1"><i>01</i><span>代码</span></button>
+      <button type="button" class="nav-step" data-goto="2"><i>02</i><span>逆向</span></button>
+      <button type="button" class="nav-step" data-goto="3"><i>03</i><span>优化</span></button>
+      <button type="button" class="nav-step" data-goto="4"><i>04</i><span>AI</span></button>
+    </nav>
+
+    <div class="top-actions">
+      <button type="button" id="autoplay" class="ghost-btn" aria-pressed="false">▶ 自动播放</button>
+      <a class="site-link" href="/" target="_blank" rel="noreferrer">打开真实网站 ↗</a>
+    </div>
+  </header>
+
+  <main class="stage-wrap">
+
+    <!-- ================= STAGE 1 ================= -->
+    <section class="stage stage-1" data-stage="1" aria-label="阶段一：代码起点">
+      <div class="stage-head">
+        <p class="eyebrow">STAGE 01 · 起点</p>
+        <h1>先有代码，再有界面。</h1>
+        <p class="lede">还没想好长什么样，先把“数据长什么样、页面有哪些状态”写成 TypeScript。后端换一套实现，前端不用改——这是后面所有迭代的地基。</p>
+      </div>
+
+      <div class="vscode">
+        <div class="vscode-titlebar">
+          <span class="traffic"><i></i><i></i><i></i></span>
+          <span class="vscode-title">secondhand-market — 前端 &amp; 接口</span>
+          <span class="vscode-hint">代码是真的，从仓库里直接摘的</span>
+        </div>
+
+        <div class="vscode-body">
+          <aside class="file-tree" aria-label="项目文件">
+            <p class="tree-head">EXPLORER</p>
+            <p class="tree-folder">src</p>
+            <button type="button" class="tree-file" data-open="home">Home.tsx</button>
+            <button type="button" class="tree-file" data-open="types">types.ts</button>
+            <span class="tree-file ghost">Mine.tsx</span>
+            <span class="tree-file ghost">Orders.tsx</span>
+            <span class="tree-file ghost">Auth.tsx</span>
+            <p class="tree-folder">src/api</p>
+            <span class="tree-file ghost">products.ts</span>
+            <span class="tree-file ghost">ai.ts</span>
+            <p class="tree-folder">backend/src</p>
+            <button type="button" class="tree-file" data-open="ai">ai.ts</button>
+            <span class="tree-file ghost">items.ts</span>
+            <span class="tree-file ghost">orders.ts</span>
+          </aside>
+
+          <div class="editor">
+            <div class="tabs" role="tablist" aria-label="代码文件">
+              <button type="button" class="tab active" role="tab" data-file="types">types.ts</button>
+              <button type="button" class="tab" role="tab" data-file="home">Home.tsx</button>
+              <button type="button" class="tab" role="tab" data-file="ai">ai.ts</button>
+            </div>
+
+            <div class="code-panels">
+              <div class="code-panel active" data-file="types" role="tabpanel">
+<span class="line"><span class="c">// 先把「商品」和「筛选」的字段定死</span></span>
+<span class="line"><span class="k">export</span> <span class="k">interface</span> <span class="t">Item</span> {</span>
+<span class="line">  id: <span class="t">string</span></span>
+<span class="line">  title: <span class="t">string</span></span>
+<span class="line">  price: <span class="t">number</span></span>
+<span class="line">  category: <span class="s">'life'</span> | <span class="s">'digital'</span> | <span class="s">'study'</span> | <span class="s">'other'</span></span>
+<span class="line">  condition: <span class="s">'new'</span> | <span class="s">'like-new'</span> | <span class="s">'good'</span> | <span class="s">'fair'</span></span>
+<span class="line">  status: <span class="s">'available'</span> | <span class="s">'reserved'</span> | <span class="s">'sold'</span></span>
+<span class="line">  images: <span class="t">string</span>[]</span>
+<span class="line">  contact?: <span class="t">string</span></span>
+<span class="line">}</span>
+<span class="line"><span class="k">export</span> <span class="k">interface</span> <span class="t">ListQuery</span> {</span>
+<span class="line">  category?: <span class="t">Category</span> | <span class="s">'all'</span></span>
+<span class="line">  q?: <span class="t">string</span></span>
+<span class="line">  minPrice?: <span class="t">number</span></span>
+<span class="line">  maxPrice?: <span class="t">number</span></span>
+<span class="line">  limit?: <span class="t">number</span></span>
+<span class="line">  offset?: <span class="t">number</span></span>
+<span class="line">}</span>
+              </div>
+
+              <div class="code-panel" data-file="home" role="tabpanel">
+<span class="line"><span class="k">const</span> PAGE_SIZE = <span class="n">8</span></span>
+<span class="line"><span class="k">const</span> [items, setItems] = <span class="f">useState</span>&lt;<span class="t">Item</span>[]&gt;([])</span>
+<span class="line"><span class="k">const</span> [hasMore, setHasMore] = <span class="f">useState</span>(<span class="n">false</span>)</span>
+<span class="line"><span class="f">useEffect</span>(() =&gt; {</span>
+<span class="line">  <span class="k">const</span> controller = <span class="k">new</span> <span class="t">AbortController</span>()</span>
+<span class="line">  productApi.<span class="f">list</span>({ category, q: keyword, limit: PAGE_SIZE, offset: <span class="n">0</span> }, controller.signal)</span>
+<span class="line">    .<span class="f">then</span>((data) =&gt; {</span>
+<span class="line">      <span class="f">setItems</span>(data)</span>
+<span class="line">      <span class="f">setHasMore</span>(data.length === PAGE_SIZE)</span>
+<span class="line">    })</span>
+<span class="line">  <span class="k">return</span> () =&gt; controller.<span class="f">abort</span>()</span>
+<span class="line">}, [category, keyword, reloadTick])</span>
+<span class="line"><span class="k">async</span> <span class="k">function</span> <span class="f">loadMore</span>() {</span>
+<span class="line">  <span class="k">const</span> next = <span class="k">await</span> productApi.<span class="f">list</span>({ category, q: keyword, limit: PAGE_SIZE, offset: items.length })</span>
+<span class="line">  <span class="f">setItems</span>((prev) =&gt; [...prev, ...next])</span>
+<span class="line">}</span>
+              </div>
+
+              <div class="code-panel" data-file="ai" role="tabpanel">
+<span class="line"><span class="c">// 智能搜索：模型优先，规则兜底 —— 12 秒超时就回退模板</span></span>
+<span class="line"><span class="k">async</span> <span class="k">function</span> <span class="f">handleSearch</span>(query: <span class="t">string</span>): <span class="t">Promise</span>&lt;<span class="t">SearchResult</span>&gt; {</span>
+<span class="line">  <span class="k">const</span> rule = <span class="f">ruleSearch</span>(query)</span>
+<span class="line">  <span class="k">let</span> raw = <span class="s">''</span></span>
+<span class="line">  <span class="k">try</span> {</span>
+<span class="line">    raw = <span class="k">await</span> <span class="f">callModel</span>(searchSystem, <span class="s">`用户需求：${query}`</span>, <span class="n">0.2</span>)</span>
+<span class="line">  } <span class="k">catch</span> {</span>
+<span class="line">    <span class="k">return</span> rule</span>
+<span class="line">  }</span>
+<span class="line">  <span class="k">const</span> parsed = <span class="f">parseJson</span>(raw)</span>
+<span class="line">  <span class="k">return</span> {</span>
+<span class="line">    category: modelCategory ?? rule.category,</span>
+<span class="line">    keyword: modelKeyword || rule.keyword,</span>
+<span class="line">    minPrice: modelMin &gt; <span class="n">0</span> ? modelMin : rule.minPrice,</span>
+<span class="line">    maxPrice: modelMax &gt; <span class="n">0</span> ? modelMax : rule.maxPrice,</span>
+<span class="line">    provider: <span class="f">providerOf</span>(),</span>
+<span class="line">  }</span>
+<span class="line">}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="terminal" aria-label="终端输出">
+          <div class="term-line"><span class="prompt">$</span> npm run build</div>
+          <div class="term-line ok">✓ 80 modules transformed</div>
+          <div class="term-line dim">dist/assets/index-*.js&nbsp;&nbsp;292.63 kB │ gzip: 94.51 kB</div>
+          <div class="term-line ok">✓ built in 1.57s</div>
+          <div class="term-line sep"></div>
+          <div class="term-line"><span class="prompt">$</span> node --test test/api.test.ts</div>
+          <div class="term-line ok">✔ 8 tests passed</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= STAGE 2 ================= -->
+    <section class="stage stage-2" data-stage="2" aria-label="阶段二：逆向拆解后的粗糙 UI">
+      <div class="stage-head">
+        <p class="eyebrow">STAGE 02 · 逆向拆解</p>
+        <h1>把闲鱼拆开看，然后用最少的样式跑通。</h1>
+        <p class="lede">看 → 拆 → 记 → 画：分类胶囊、双列卡片、详情操作栏、发布表单、已售出盖章、聊天气泡。这一版很糙，但买卖流程是通的——点分类、点“发布闲置”试试。</p>
+      </div>
+
+      <div class="rough-layout">
+        <aside class="rough-notes">
+          <div class="sticky-note">
+            <p class="note-title">逆向拆解笔记</p>
+            <p><b>看</b>　首页 / 详情 / 发布 / 聊天 / 我的</p>
+            <p><b>拆</b>　分类 · 卡片 · 操作栏 · 表单 · 状态</p>
+            <p><b>记</b>　字段 &amp; 文案，写成“前端规格”</p>
+            <p><b>画</b>　用 React 组件自己实现</p>
+            <p class="note-foot">拆结构和流程，不抄代码和素材。</p>
+          </div>
+          <div class="skeleton-chips" aria-label="拆出来的六个骨架">
+            <span>分类胶囊</span><span>双列卡片流</span><span>详情底部栏</span>
+            <span>发布表单</span><span>已售出盖章</span><span>聊天气泡</span>
+          </div>
+        </aside>
+
+        <div class="rough-browser">
+          <div class="rough-titlebar">
+            <span>闲置换换 · v0.1（能跑就行）</span>
+            <span class="rough-badge">no design system</span>
+          </div>
+
+          <div class="rough-page">
+            <div class="rough-head">
+              <div>
+                <strong class="rough-logo">闲置换换</strong>
+                <span class="rough-sub">让闲置流动起来（第一版）</span>
+              </div>
+              <button type="button" class="rough-btn rough-btn-primary" id="roughNew">＋ 发布闲置</button>
+            </div>
+
+            <div class="rough-filter" id="roughFilter" role="group" aria-label="分类">
+              <button type="button" class="rough-tab on" data-cat="all">全部</button>
+              <button type="button" class="rough-tab" data-cat="life">生活</button>
+              <button type="button" class="rough-tab" data-cat="digital">数码</button>
+              <button type="button" class="rough-tab" data-cat="study">学习</button>
+              <button type="button" class="rough-tab" data-cat="other">其他</button>
+              <span class="rough-count" id="roughCount"></span>
+            </div>
+
+            <div class="rough-grid" id="roughGrid"></div>
+          </div>
+
+          <dialog class="rough-dialog" id="roughDialog">
+            <form id="roughForm" method="dialog">
+              <p class="dialog-title">发布闲置（第一版表单）</p>
+              <label>标题 <input name="title" required maxlength="40" placeholder="例如：蓝牙耳机"></label>
+              <label>价格 <input name="price" required type="number" min="1" step="0.01" placeholder="元"></label>
+              <label>分类
+                <select name="category">
+                  <option value="digital">数码</option>
+                  <option value="life">生活</option>
+                  <option value="study">学习</option>
+                  <option value="other">其他</option>
+                </select>
+              </label>
+              <div class="dialog-actions">
+                <button type="button" class="rough-btn" id="roughCancel">取消</button>
+                <button type="submit" class="rough-btn rough-btn-primary">发布</button>
+              </div>
+            </form>
+          </dialog>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= STAGE 3 ================= -->
+    <section class="stage stage-3" data-stage="3" aria-label="阶段三：优化后的真实 UI">
+      <div class="stage-head">
+        <p class="eyebrow">STAGE 03 · 优化</p>
+        <h1>同一套功能，换一层产品感。</h1>
+        <p class="lede">设计系统、微交互、性能、PWA、100 人体验报告——每一条都能在页面上指出来。右边清单悬停，左边会亮起对应的位置。</p>
+      </div>
+
+      <div class="opt-layout">
+        <div class="opt-media">
+          <figure class="shot shot-home">
+            <img src="./assets/home-desktop.png" alt="优化后的首页，桌面宽屏四列卡片">
+            <button type="button" class="hot" data-hot="class" style="left:36%;top:19%"><span class="tag">分类胶囊</span><i class="dot"></i></button>
+            <button type="button" class="hot" data-hot="cols" style="left:56%;top:46%"><span class="tag">桌面宽屏 4 列</span><i class="dot"></i></button>
+            <button type="button" class="hot" data-hot="page" style="left:92%;top:24%"><span class="tag">每页 8 件 · 加载更多</span><i class="dot"></i></button>
+            <figcaption>首页 · 桌面 1100px 宽屏（我们做的黄色版）</figcaption>
+          </figure>
+          <figure class="shot shot-mine">
+            <img src="./assets/mine-manage.png" alt="优化后的我的发布页，支持编辑、标记售出和删除">
+            <button type="button" class="hot" data-hot="orders" style="left:38%;top:20.5%"><span class="tag">我的订单 / 评价入口</span><i class="dot"></i></button>
+            <button type="button" class="hot" data-hot="manage" style="left:40.5%;top:69.5%"><span class="tag">编辑 / 标记售出 / 删除</span><i class="dot"></i></button>
+            <figcaption>我的 · 发布管理</figcaption>
+          </figure>
+        </div>
+
+        <div class="opt-side">
+          <div class="kpis">
+            <div><b>94 KB</b><span>主包 gzip</span></div>
+            <div><b>16 + 8</b><span>测试全过</span></div>
+            <div><b>100 人</b><span>体验报告</span></div>
+            <div><b>462 ms</b><span>平均响应</span></div>
+            <div><b>819 ms</b><span>P95</span></div>
+          </div>
+
+          <ul class="opt-list" id="optList">
+            <li data-hot="class"><b>分类胶囊</b><span>五个分类一眼看到，点一下就会筛选</span></li>
+            <li data-hot="cols"><b>桌面宽屏 4 列</b><span>在手机上还是竖屏，在电脑上不再两边空着</span></li>
+            <li data-hot="page"><b>分页加载更多</b><span>每页 8 件，数据量大了也不会一次渲染全部</span></li>
+            <li data-hot="manage"><b>我的发布能管理了</b><span>编辑 / 标记售出 / 重新上架 / 删除，交易中锁定</span></li>
+            <li data-hot="orders"><b>订单筛选 + 一键确认</b><span>我买的 / 我卖的 / 待确认 / 已完成 / 已取消</span></li>
+            <li data-hot="none"><b>体验问题一条条改</b><span>注册即登录、显示密码、匿名 401 静默、拖拽上传</span></li>
+            <li data-hot="none"><b>设计系统 + 微交互</b><span>骨架屏、空态、错误兜底、离线提示；图片淡入、按压反馈</span></li>
+          </ul>
+
+          <p class="opt-foot">100 人体验报告里提的高优先级问题，都在这一版里改掉了。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= STAGE 4 ================= -->
+    <section class="stage stage-4" data-stage="4" aria-label="阶段四：AI 体验">
+      <div class="stage-head">
+        <div>
+          <p class="eyebrow">STAGE 04 · AI</p>
+          <h1>AI 不是聊天框，是每个动作里的顺手。<span class="stamp">超越闲鱼</span></h1>
+          <p class="lede">先想在云端跑本地小模型，实际接的是千问 qwen-flash；本地切换口保留，12 秒超时回退模板。下面真的在调接口，不是录屏。</p>
+        </div>
+      </div>
+
+      <div class="ai-layout">
+        <div class="ai-demo">
+          <div class="ai-demo-head">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span>真的在调接口 · POST /api/ai/chat → GET /api/items</span>
+            <span class="provider-slot" id="aiProvider"></span>
+          </div>
+
+          <form class="ai-form" id="aiForm">
+            <input id="aiQuery" name="q" type="text" maxlength="100" autocomplete="off"
+                   placeholder="试试：1000 以内的降噪耳机" value="1000 以内的降噪耳机" aria-label="用一句话描述你想找的闲置">
+            <button type="submit" class="ai-submit">✨ 用 AI 理解</button>
+          </form>
+
+          <div class="ai-suggests" role="group" aria-label="例句">
+            <span>试试：</span>
+            <button type="button" data-q="1000 以内的降噪耳机">1000 以内的降噪耳机</button>
+            <button type="button" data-q="300 以内的自行车">300 以内的自行车</button>
+            <button type="button" data-q="100 元以内的教材">100 元以内的教材</button>
+          </div>
+
+          <div class="ai-result" id="aiResult" aria-live="polite">
+            <p class="ai-placeholder">AI 会把这句话拆成：<b>分类</b> + <b>关键词</b> + <b>价格区间</b>，再去查真实商品。</p>
+          </div>
+        </div>
+
+        <aside class="ai-side">
+          <ol class="ai-scenes">
+            <li><i>1</i><div><b>发布助手</b><span>标题 → 描述 / 参考价 / 分类 / 成色</span></div></li>
+            <li><i>2</i><div><b>智能搜索</b><span>一句话 → 分类 + 关键词 + 价格区间</span></div></li>
+            <li><i>3</i><div><b>沟通话术</b><span>买家 / 卖家 → 3 条砍价 / 回复</span></div></li>
+          </ol>
+
+          <div class="ai-road">
+            <p><b>想法</b> 在云端 / 本机跑本地小模型（Ollama + Qwen2.5-0.5B）：离线、数据不出机器</p>
+            <p><b>落地</b> 实际接千问 qwen-flash；保留本地切换口</p>
+            <p><b>兜底</b> 12 秒超时 → 模板回复；AI 挂了，交易照常</p>
+          </div>
+
+          <pre class="ai-env">MARKET_AI_BASE_URL=http://127.0.0.1:11434/v1/chat/completions
+MARKET_AI_MODEL=qwen2.5:0.5b
+MARKET_AI_API_KEY=local</pre>
+          <p class="ai-foot">AI 是加分项，不是单点故障。</p>
+        </aside>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bottom-bar">
+    <div class="stage-meta">
+      <span class="stage-index" id="stageIndex">01 / 04</span>
+      <span class="stage-name" id="stageName">代码起点</span>
+    </div>
+    <div class="dots" id="dots" role="tablist" aria-label="进度"></div>
+    <div class="controls">
+      <button type="button" class="ghost-btn" id="prevBtn">← 上一步</button>
+      <button type="button" class="next-btn" id="nextBtn">下一步 →</button>
+    </div>
+    <span class="hint">← → 切换 · 1–4 跳转 · 空格 自动播放</span>
+  </footer>
+
+  <script src="./story.js?v=4"></script>
+</body>
+</html>

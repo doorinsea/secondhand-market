@@ -14,6 +14,12 @@
 
 前端使用 React、Vite 和 TypeScript，后端使用 Express 和 SQLite。
 
+## 答辩演示站（`/story/`）
+
+在线：<https://market-production-0e02ae9a.up.railway.app/story/> · 本地预览：<http://127.0.0.1:4173/story/>（需先启动后端并构建前端）。
+
+四个阶段的现场演示：`01 代码`（真实代码片段）→ `02 逆向`（逆向拆解闲鱼后的粗糙第一版，可筛选、可发布）→ `03 优化`（优化后的真实界面，悬停清单会圈出对应位置）→ `04 AI`（真实调用 `/api/ai/chat` 与 `/api/items` 的智能搜索）。支持 `←` `→` 切换、数字 `1–4` 跳转、空格自动播放；右上角「打开真实网站」进入实际应用。静态文件在 `public/story/`，由 Express 的 `express.static` 直接提供。
+
 ## Railway 多设备共享部署（仅供维护人员使用）
 
 团队生产服务使用 `main` 作为部署分支。功能分支用于审查，合并前检查 GitHub Actions。合并后在 Railway 的 Deployments 核对提交和部署结果，再访问 `/healthz` 与首页。首次连接需要仓库所有者授权 Railway GitHub App，并在服务 Source 中选择仓库和 `main`。
@@ -29,7 +35,7 @@
 
 容器设置 `MARKET_CLOUD=1`，从 Railway 提供的 `RAILWAY_VOLUME_MOUNT_PATH` 读取挂载目录。缺少挂载变量时拒绝启动。SQLite 和上传文件分别位于 `/data/market.sqlite` 和 `/data/uploads/`。云端跳过演示账号初始化，不需要另开 Vite 或 Caddy。
 
-课堂测试只用虚构信息。网址可公开访问，注册开放。默认不配置付费 AI 密钥，使用备用模板和规则。免费额度和存储有限，注意查看 Usage，空闲唤醒可能有延迟。
+课堂测试只用虚构信息。网址可公开访问，注册开放。默认不配置付费 AI 密钥，使用备用模板和规则；课程演示可在 Railway 服务的 Variables 里配置 `DASHSCOPE_API_KEY`（默认模型 `qwen-flash`，可选 `MARKET_AI_MODEL`），重新部署后 `/api/ai/status` 返回 `available: true`，三个 AI 场景切到千问。免费额度和存储有限，注意查看 Usage，空闲唤醒可能有延迟。
 
 ## 本地启动（仅供开发和独立测试）
 
@@ -376,6 +382,8 @@ dist/assets/Mine-*.js       7.5 KB                  按需
 - 超时 12 秒；模型不可用时自动退回模板回复，并把 `provider` 标记为 `fallback`，页面始终可用
 - `GET /api/ai/status` 查看当前模型与 provider
 - 前端入口：发布页「✨ AI 帮我写」、聊天页「✨ AI 话术」、首页「✨ 用 AI 理解这句话」
+
+> 为什么默认用千问大模型而不是云端 Ollama 小模型？我们的场景在 Railway 的 CPU 实例上跑 0.5B 小模型响应慢、内存吃紧、重启还要重新拉模型；演示更适合稳定的千问。本地 / 小模型切换口保留（`MARKET_AI_BASE_URL` 等），离线或数据不出机器时再切。
 
 ### 本地 AI 部署（可选，离线可用）
 

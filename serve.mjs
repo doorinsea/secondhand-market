@@ -54,6 +54,9 @@ const server = createServer(async (request, response) => {
     }
     let pathname = decodeURIComponent(url.pathname)
     if (pathname === '/') pathname = '/index.html'
+    else if (pathname === '/story' || pathname.endsWith('/')) {
+      pathname += (pathname.endsWith('/') ? '' : '/') + 'index.html'
+    }
 
     let filePath = normalize(join(root, pathname))
     if (!filePath.startsWith(normalize(root))) {

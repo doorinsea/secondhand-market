@@ -15,10 +15,25 @@ export function createApp(db: DatabaseSync, uploadsDirectory = fileURLToPath(new
   initializeDatabase(db)
   const app = express()
   app.disable('x-powered-by')
+  // Only notify browsers that the public list changed, never send order details.
+  const feeds = new Set<express.Response>()
+  function refreshListings() {
+    for (const feed of feeds) feed.write('data: refresh\n\n')
+  }
+  app.get('/api/listing-events', (_req, res) => {
+    res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' })
+    feeds.add(res)
+    res.write('data: refresh\n\n')
+    const heartbeat = setInterval(() => res.write(': heartbeat\n\n'), 20000)
+    res.once('close', () => {
+      clearInterval(heartbeat)
+      feeds.delete(res)
+    })
+  })
   app.use('/api/auth', express.json({ limit: '16kb' }), createAuthRouter(db))
   app.use(['/api/orders', '/api/chats', '/api/chat', '/api/profiles'], express.json({ limit: '16kb' }))
   app.use('/api/ai', express.json({ limit: '16kb' }), createAiRouter())
-  app.use('/api', createOrdersRouter(db), createChatsRouter(db), createReviewsRouter(db))
+  app.use('/api', createOrdersRouter(db, refreshListings), createChatsRouter(db), createReviewsRouter(db))
   app.use('/api', express.json({ limit: '10mb' }), createItemsRouter(db, uploadsDirectory))
   app.use((_req, res) => sendError(res, 404, 'NOT_FOUND', '该接口不存在'))
 

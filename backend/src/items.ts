@@ -25,6 +25,7 @@ interface ItemRow {
   priceCents: number
   category: keyof typeof categoryCovers
   condition: string
+  completedSale: number
   imagesJson: string
   cover: string
   seller: string
@@ -36,16 +37,17 @@ interface ItemRow {
 }
 
 const selectItems = `
-  SELECT i.id, i.title, i.description, i.price_cents AS priceCents, i.category,
+  SELECT EXISTS(SELECT 1 FROM orders o WHERE o.item_id = i.id AND o.status = 'completed') AS completedSale, i.id, i.title, i.description, i.price_cents AS priceCents, i.category,
          i.condition, i.images_json AS imagesJson, i.cover, u.username AS seller,
          i.seller_id AS sellerId, i.likes, i.status, i.contact, i.created_at AS createdAt
   FROM items i JOIN users u ON u.id = i.seller_id
 `
 const newestFirst = 'ORDER BY i.created_at DESC, i.rowid DESC'
 
-function toItem({ imagesJson, priceCents, contact, ...item }: ItemRow) {
+function toItem({ completedSale, imagesJson, priceCents, contact, ...item }: ItemRow) {
   return {
     ...item,
+    completedSale: Boolean(completedSale),
     price: priceCents / 100,
     images: JSON.parse(imagesJson) as string[],
     sellerAvatar: '🙂',
@@ -117,7 +119,8 @@ export function createItemsRouter(db: DatabaseSync, uploadsDirectory: string) {
   const findBySeller = db.prepare(`${selectItems} WHERE i.seller_id = ? ${newestFirst}`)
   const searchItems = db.prepare(`
     ${selectItems}
-    WHERE (? IS NULL OR i.category = ?)
+    WHERE i.status <> 'sold'
+    AND (? IS NULL OR i.category = ?)
     AND (? = '' OR instr(fold_case(i.title), ?) > 0 OR instr(fold_case(i.description), ?) > 0)
     AND (? IS NULL OR i.price_cents >= ?)
     AND (? IS NULL OR i.price_cents <= ?)
@@ -189,6 +192,7 @@ export function createItemsRouter(db: DatabaseSync, uploadsDirectory: string) {
       const row = findById.get(req.params.id) as unknown as ItemRow | undefined
       if (!row) throw new ApiError(404, 'ITEM_NOT_FOUND', '找不到该商品')
       if (row.sellerId !== user.id) throw new ApiError(403, 'FORBIDDEN', '只有卖家可以修改商品')
+      if (row.completedSale) throw new ApiError(409, 'ITEM_COMPLETED', '商品已经成交，不能修改或再次上架')
       if (row.status === 'reserved') throw new ApiError(409, 'ITEM_TRADING', '商品交易中，暂不能修改')
       if (body.status !== undefined && body.status !== 'available' && body.status !== 'sold') {
         throw new ApiError(400, 'INVALID_STATUS', '商品状态只能是在售或已售出')

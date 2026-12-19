@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { aiApi } from '../api/ai'
 import { productApi, productErrorMessage } from '../api/products'
@@ -31,11 +31,14 @@ export function Home() {
   const [hasMore, setHasMore] = useState(false)
   const [reloadTick, setReloadTick] = useState(0)
 
+  const more = useRef<AbortController | null>(null)
   const minPrice = aiFilter?.minPrice || undefined
   const maxPrice = aiFilter?.maxPrice || undefined
 
   useEffect(() => {
     const controller = new AbortController()
+    more.current?.abort()
+    setLoadingMore(false)
     setLoading(true)
     setError(null)
     productApi
@@ -56,19 +59,22 @@ export function Home() {
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
       })
-    return () => controller.abort()
+    return () => { controller.abort(); more.current?.abort() }
   }, [category, keyword, minPrice, maxPrice, reloadTick])
 
   const retry = useCallback(() => setReloadTick((tick) => tick + 1), [])
 
   async function loadMore() {
     if (loadingMore || !hasMore || loading) return
+    const controller = new AbortController()
+    more.current = controller
     setLoadingMore(true)
     try {
       const data = await productApi.list(
         { category, q: keyword, minPrice, maxPrice, limit: PAGE_SIZE, offset: items.length },
-        new AbortController().signal,
+        controller.signal,
       )
+      if (controller.signal.aborted) return
       setItems((prev) => {
         const seen = new Set(prev.map((entry) => entry.id))
         return [...prev, ...data.filter((entry) => !seen.has(entry.id))]
@@ -77,9 +83,15 @@ export function Home() {
     } catch {
       // 保留已有列表，用户可再次点击
     } finally {
-      setLoadingMore(false)
+      if (!controller.signal.aborted) setLoadingMore(false)
     }
   }
+
+  useEffect(() => {
+    const feed = new EventSource('/api/listing-events')
+    feed.onmessage = retry
+    return () => feed.close()
+  }, [retry])
 
   const heading = category === 'all' ? '最新上架' : `${categoryMeta(category).label}好物`
 

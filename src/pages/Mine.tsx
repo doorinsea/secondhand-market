@@ -216,7 +216,7 @@ function SignedInMine({ userId, username }: { userId: string; username: string }
           <div className="grid grid-cols-2 gap-3">
             {items.map((item, index) => {
               const busy = busyId === item.id
-              const trading = item.status === 'reserved'
+              const locked = item.status === 'reserved' || item.completedSale
               return (
                 <div
                   key={item.id}
@@ -227,7 +227,7 @@ function SignedInMine({ userId, username }: { userId: string; username: string }
                   <div className="flex flex-wrap gap-1.5">
                     <button
                       type="button"
-                      disabled={busy || trading}
+                      disabled={busy || locked}
                       onClick={() => setEditing(item)}
                       className="rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-neutral-600 ring-1 ring-black/5 disabled:opacity-50"
                     >
@@ -235,7 +235,7 @@ function SignedInMine({ userId, username }: { userId: string; username: string }
                     </button>
                     <button
                       type="button"
-                      disabled={busy || trading}
+                      disabled={busy || locked}
                       onClick={() => void toggleStatus(item)}
                       className="rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-neutral-600 ring-1 ring-black/5 disabled:opacity-50"
                     >
@@ -243,15 +243,15 @@ function SignedInMine({ userId, username }: { userId: string; username: string }
                     </button>
                     <button
                       type="button"
-                      disabled={busy || trading}
+                      disabled={busy || locked}
                       onClick={() => void removeItem(item)}
                       className="rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-red-600 ring-1 ring-black/5 disabled:opacity-50"
                     >
                       删除
                     </button>
                   </div>
-                  {trading && (
-                    <p className="text-[10px] text-amber-600">交易中，暂不能修改</p>
+                  {locked && (
+                    <p className="text-[10px] text-amber-600">{item.completedSale ? '已成交，不能修改或重新上架' : '交易中，暂不能修改'}</p>
                   )}
                 </div>
               )

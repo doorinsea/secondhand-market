@@ -57,6 +57,7 @@ export interface Item {
   sellerId: string
   sellerAvatar: string
   likes: number
+  completedSale?: boolean
   status: ItemStatus
   /** 发布时可选填的外部联系方式 */
   contact?: string

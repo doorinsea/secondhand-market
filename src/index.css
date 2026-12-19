@@ -1,9 +1,14 @@
+/* Hallmark · v2.0.0 · scope app · editorial · catalogue · custom campus journal */
+/* Hallmark · pre-emit critique: P4 H4 E4 S3 R4 V4 · weakest: S, replaced sticker icons with restrained linework */
 @import "tailwindcss";
 
+@import "./catalogue.css";
+
 @theme {
-  --color-brand: #ffda00;
-  --color-brand-deep: #ffc400;
-  --color-price: #ff4d00;
+  --shine: rgba(255,255,255,.55);
+  --color-brand: #dce8d9;
+  --color-brand-deep: #9bb49c;
+  --color-price: #154a38;
   --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui,
     -apple-system, "Segoe UI", sans-serif;
 }
@@ -16,8 +21,8 @@ body,
 
 body {
   margin: 0;
-  background: #e9e9e9;
-  color: #1a1a1a;
+  background: var(--paper);
+  color: var(--forest);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -104,7 +109,7 @@ textarea {
 .skeleton {
   position: relative;
   overflow: hidden;
-  background: #e8e8ec;
+  background: var(--sage);
 }
 
 .skeleton::after {
@@ -115,7 +120,7 @@ textarea {
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 255, 255, 0.55),
+    var(--shine),
     transparent
   );
   animation: shimmer 1.4s infinite;

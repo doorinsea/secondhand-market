@@ -38,6 +38,11 @@ export function FadeImage({
       loading="lazy"
       decoding="async"
       onLoad={(event) => {
+        const photo = event.currentTarget
+        if (photo.naturalWidth === 1 && photo.naturalHeight === 1) {
+          setFailed(true)
+          return
+        }
         setLoaded(true)
         rest.onLoad?.(event)
       }}

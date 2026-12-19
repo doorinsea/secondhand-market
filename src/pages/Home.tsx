@@ -1,3 +1,4 @@
+import { Mark } from '../components/Mark'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { aiApi } from '../api/ai'
@@ -138,26 +139,16 @@ export function Home() {
   }
 
   return (
-    <div>
-      <header className="sticky top-0 z-30 bg-gradient-to-b from-brand to-[#ffe95c] px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
-        <div className="mb-3 flex items-center justify-between">
-          <div>
-            <h1 className="text-lg font-extrabold tracking-tight">闲置换换</h1>
-            <p className="text-[11px] text-black/50">让闲置流动起来</p>
-          </div>
-          <Link
-            to="/publish"
-            className="pressable rounded-full bg-black px-3 py-1.5 text-xs font-medium text-white"
-          >
-            ＋ 发布闲置
-          </Link>
+    <div className="catalogue">
+      <header className="mast">
+        <div className="nameplate">
+          <Mark name="exchange" />
+          <div><h1>闲置换换</h1><p>让闲置流动起来</p></div>
         </div>
-
-        <div className="flex items-center gap-2 rounded-full bg-white px-3.5 py-2.5 shadow-sm">
-          <span className="text-sm text-neutral-400" aria-hidden>
-            🔍
-          </span>
-          <input
+        <Link to="/publish" className="publish-link"><Mark name="publish" /> 发布闲置</Link>
+        <div className="market-search">
+          <Mark name="search" />
+          <input aria-label="搜索商品"
             value={query}
             onChange={(event) => {
               setQuery(event.target.value)
@@ -181,19 +172,19 @@ export function Home() {
           )}
         </div>
 
+      </header>
+      <div className="category-bar">
         {keyword && (
           <button
             type="button"
             onClick={() => void handleAiSearch()}
             disabled={aiLoading}
-            className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/85 px-3 py-1 text-[11px] font-medium text-neutral-700 disabled:opacity-60"
+            className="interpret"
           >
-            {aiLoading ? '理解中…' : '✨ 用 AI 理解这句话'}
+            {aiLoading ? '理解中…' : '用 AI 理解这句话'}
           </button>
         )}
-      </header>
 
-      <div className="pt-3">
         <CategoryTabs
           value={category}
           onChange={(value) => {
@@ -211,15 +202,15 @@ export function Home() {
           <button
             type="button"
             onClick={clearAiFilter}
-            className="text-[11px] text-neutral-400 underline"
+            className="text-sm text-neutral-600 underline"
           >
             清除
           </button>
         </div>
       )}
 
-      <section className="px-4 pb-4">
-        <div className="mb-2 flex items-center justify-between">
+      <section className="inventory">
+        <div className="inventory-title">
           <h2 className="text-sm font-semibold text-neutral-800">{heading}</h2>
           {!loading && !error && (
             <span className="text-[11px] text-neutral-400">已显示 {items.length} 件</span>
@@ -227,7 +218,7 @@ export function Home() {
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="market-grid">
             {Array.from({ length: 8 }).map((_, index) => (
               <div key={index} className="overflow-hidden rounded-2xl bg-white">
                 <Skeleton className="aspect-square w-full rounded-none" />
@@ -241,7 +232,7 @@ export function Home() {
           </div>
         ) : error ? (
           <EmptyState
-            icon="📡"
+            icon={<Mark name="search" />}
             title={productErrorMessage(error)}
             description="检查一下网络，然后重试"
             action={
@@ -256,7 +247,7 @@ export function Home() {
           />
         ) : items.length === 0 ? (
           <EmptyState
-            icon={query ? '🔍' : '🫙'}
+            icon={<Mark name="search" />}
             title={query ? '没有找到相关闲置' : '这个分类还没有闲置'}
             description={query ? '换个关键词试试，或者发布一条求购' : '来发布第一件，占个沙发'}
             action={
@@ -270,7 +261,7 @@ export function Home() {
           />
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="market-grid">
               {items.map((item, index) => (
                 <div
                   key={item.id}

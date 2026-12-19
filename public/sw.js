@@ -1,4 +1,4 @@
-const VERSION = 'xianyu-mvp-v2'
+const VERSION = 'market-journal-v3'
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest']
 
 self.addEventListener('install', (event) => {

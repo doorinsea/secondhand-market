@@ -20,9 +20,7 @@ export function Layout() {
 
   return (
     <div
-      className={`relative mx-auto flex min-h-dvh w-full flex-col bg-[#f4f4f5] shadow-[0_0_40px_rgba(0,0,0,0.08)] ${
-        wide ? 'max-w-[480px] lg:max-w-[1100px]' : 'max-w-[480px]'
-      }`}
+      className={wide ? 'market-shell wide-shell' : pathname.startsWith('/item/') ? 'market-shell detail-shell' : 'market-shell'}
     >
       <OfflineBanner />
       <main className={`flex-1 ${hideNav ? '' : 'pb-20'}`}>

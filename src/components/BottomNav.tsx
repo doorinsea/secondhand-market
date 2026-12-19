@@ -1,3 +1,4 @@
+import { Mark } from '../components/Mark'
 import { useCallback, useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
 import { marketApi, subscribeToChat } from '../api/market'
@@ -17,9 +18,7 @@ export function BottomNav({ wide = false }: { wide?: boolean }) {
 
   return (
     <nav
-      className={`fixed inset-x-0 bottom-0 z-40 mx-auto flex ${
-        wide ? 'max-w-[480px] lg:max-w-[1100px]' : 'max-w-[480px]'
-      } items-end justify-around border-t border-black/5 bg-white/95 px-2 pb-[calc(env(safe-area-inset-bottom)+0.25rem)] pt-1 backdrop-blur`}
+      aria-label="主导航" className={wide ? 'market-nav wide-nav' : 'market-nav'}
     >
       <NavLink
         to="/"
@@ -31,7 +30,7 @@ export function BottomNav({ wide = false }: { wide?: boolean }) {
         }
       >
         <span className="text-xl" aria-hidden>
-          🏠
+          <Mark name="home" />
         </span>
         <span className="text-[11px]">首页</span>
       </NavLink>
@@ -45,7 +44,7 @@ export function BottomNav({ wide = false }: { wide?: boolean }) {
         }
       >
         <span className="relative text-xl" aria-hidden>
-          💬
+          <Mark name="messages" />
           {unread > 0 && (
             <span className="absolute -right-2.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-semibold leading-none text-white">
               {unread > 99 ? '99+' : unread}
@@ -56,9 +55,7 @@ export function BottomNav({ wide = false }: { wide?: boolean }) {
       </NavLink>
 
       <NavLink to="/publish" className="flex flex-1 flex-col items-center gap-0.5">
-        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand text-2xl font-bold leading-none text-black shadow-md shadow-brand/40">
-          ＋
-        </span>
+        <Mark name="publish" />
         <span className="text-[11px] text-neutral-500">发布</span>
       </NavLink>
 
@@ -71,7 +68,7 @@ export function BottomNav({ wide = false }: { wide?: boolean }) {
         }
       >
         <span className="text-xl" aria-hidden>
-          👤
+          <Mark name="mine" />
         </span>
         <span className="text-[11px]">我的</span>
       </NavLink>

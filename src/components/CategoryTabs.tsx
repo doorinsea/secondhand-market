@@ -5,11 +5,11 @@ interface CategoryTabsProps {
   onChange: (value: Category | 'all') => void
 }
 
-const tabs = [{ id: 'all' as const, label: '全部', emoji: '✨' }, ...CATEGORIES]
+const tabs = [{ id: 'all' as const, label: '全部' }, ...CATEGORIES]
 
 export function CategoryTabs({ value, onChange }: CategoryTabsProps) {
   return (
-    <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-3">
+    <div className="shelf-tabs">
       {tabs.map((tab) => {
         const active = value === tab.id
         return (
@@ -18,13 +18,8 @@ export function CategoryTabs({ value, onChange }: CategoryTabsProps) {
             type="button"
             onClick={() => onChange(tab.id)}
             aria-pressed={active}
-            className={`flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
-              active
-                ? 'border-black bg-black text-white'
-                : 'border-black/10 bg-white text-neutral-600'
-            }`}
+            className="shelf-tab"
           >
-            <span aria-hidden>{tab.emoji}</span>
             {tab.label}
           </button>
         )

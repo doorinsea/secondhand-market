@@ -1,4 +1,3 @@
-import { Mark } from '../components/Mark'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { chatApi, sellerApi } from '../api'
@@ -123,15 +122,15 @@ function ItemDetails({ item, demo, refresh }: { item: Item; demo?: DemoActions; 
   const [active, setActive] = useState(0)
   const [missing, setMissing] = useState<string[]>([])
   function markMissing(src: string) {
-    setMissing((prev) => prev.includes(src) ? prev : [...prev, src])
+    setMissing((prev) => (prev.includes(src) ? prev : [...prev, src]))
   }
   const meta = categoryMeta(item.category)
   const images = item.images
   const sold = item.status === 'sold'
 
   return (
-    <div className="detail-sheet flex min-h-dvh flex-col bg-white">
-      <div className="detail-photo relative aspect-square w-full">
+    <div className="flex min-h-dvh flex-col bg-white">
+      <div className={`relative aspect-square w-full bg-gradient-to-br ${meta.gradient}`}>
         {images.length > 0 ? (
           <div
             className="flex h-full w-full snap-x snap-mandatory overflow-x-auto"
@@ -142,8 +141,13 @@ function ItemDetails({ item, demo, refresh }: { item: Item; demo?: DemoActions; 
             }}
           >
             {images.map((source, index) => missing.includes(source) ? (
-              <div key={source + index} className="blank-cover w-full shrink-0 snap-center">
-                <Mark name={item.category} /><span>{meta.label}</span>
+              <div
+                key={source + index}
+                className={`flex h-full w-full shrink-0 snap-center items-center justify-center text-7xl ${
+                  sold ? 'opacity-60 grayscale' : ''
+                }`}
+              >
+                {item.cover}
               </div>
             ) : (
               <img
@@ -154,7 +158,7 @@ function ItemDetails({ item, demo, refresh }: { item: Item; demo?: DemoActions; 
                   if (img.naturalWidth === 1 && img.naturalHeight === 1) markMissing(source)
                 }}
                 alt={`${item.title} 图片 ${index + 1}`}
-                className="h-full w-full shrink-0 snap-center object-contain"
+                className="h-full w-full shrink-0 snap-center object-cover"
               />
             ))}
           </div>
@@ -164,7 +168,7 @@ function ItemDetails({ item, demo, refresh }: { item: Item; demo?: DemoActions; 
               sold ? 'opacity-60 grayscale' : ''
             }`}
           >
-            <Mark name={item.category} />
+            {item.cover}
           </div>
         )}
 
@@ -193,7 +197,7 @@ function ItemDetails({ item, demo, refresh }: { item: Item; demo?: DemoActions; 
             {images.map((_, index) => (
               <span
                 key={index}
-                className={`h-1.5 rounded-full transition-colors ${
+                className={`h-1.5 rounded-full transition-all ${
                   index === active ? 'w-4 bg-white' : 'w-1.5 bg-white/50'
                 }`}
               />
@@ -214,7 +218,7 @@ function ItemDetails({ item, demo, refresh }: { item: Item; demo?: DemoActions; 
               {formatPrice(item.price)}
             </span>
             <span className="pb-1 text-xs text-neutral-400">
-              {demo ? `${item.likes} 人想要` : ITEM_STATUS_LABEL[item.status]}
+              {CONDITION_LABEL[item.condition]} · {demo ? `${item.likes} 人想要` : ITEM_STATUS_LABEL[item.status]}
             </span>
           </div>
           <h1 className="mt-2 text-lg font-semibold leading-7">{item.title}</h1>
@@ -222,9 +226,9 @@ function ItemDetails({ item, demo, refresh }: { item: Item; demo?: DemoActions; 
 
         <div className="flex flex-wrap gap-2 text-[11px]">
           <span
-            className="rounded-full bg-brand px-2.5 py-1 text-neutral-700"
+            className={`rounded-full bg-gradient-to-r px-2.5 py-1 text-neutral-700 ${meta.gradient}`}
           >
-            {meta.label}
+            {meta.emoji} {meta.label}
           </span>
           <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-neutral-600">
             {CONDITION_LABEL[item.condition]}
@@ -248,7 +252,7 @@ function ItemDetails({ item, demo, refresh }: { item: Item; demo?: DemoActions; 
 
         <div className="flex items-center gap-3 rounded-2xl bg-neutral-50 p-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-lg shadow-sm">
-            <Mark name="mine" />
+            {item.sellerAvatar}
           </div>
           <div className="flex-1">
             <p className="text-sm font-medium">{item.seller}</p>

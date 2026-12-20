@@ -251,7 +251,9 @@ function SignedInMine({ userId, username }: { userId: string; username: string }
                     </button>
                   </div>
                   {locked && (
-                    <p className="text-[10px] text-amber-600">{item.completedSale ? '已成交，不能修改或重新上架' : '交易中，暂不能修改'}</p>
+                    <p className="text-[10px] text-amber-600">
+                      {item.completedSale ? '已成交，不能修改或重新上架' : '交易中，暂不能修改'}
+                    </p>
                   )}
                 </div>
               )

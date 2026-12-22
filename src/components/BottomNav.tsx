@@ -17,7 +17,7 @@ export function BottomNav() {
 
   return (
     <nav
-      className={`market-nav fixed inset-x-0 bottom-0 z-40 mx-auto flex items-end justify-around border-t border-black/5 bg-white/95 px-2 pb-[calc(env(safe-area-inset-bottom)+0.25rem)] pt-1 backdrop-blur`}
+      className={`market-nav market-width fixed inset-x-0 bottom-0 z-40 mx-auto flex items-end justify-around border-t border-black/5 bg-white/95 px-2 pb-[calc(env(safe-area-inset-bottom)+0.25rem)] pt-1 backdrop-blur`}
     >
       <NavLink
         to="/"

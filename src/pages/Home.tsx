@@ -142,7 +142,7 @@ export function Home() {
 
   return (
     <div>
-      <header className="sticky top-0 lg:top-16 z-30 bg-gradient-to-b from-brand to-[#ffe95c] px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
+      <header className="sticky top-0 z-30 bg-gradient-to-b from-brand to-[#ffe95c] px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
         <div className="mb-3 flex items-center justify-between">
           <div>
             <h1 className="text-lg font-extrabold tracking-tight">闲置换换</h1>

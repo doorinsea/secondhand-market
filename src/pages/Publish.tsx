@@ -153,7 +153,7 @@ export function Publish() {
 
   return (
     <div className="pb-6">
-      <header className="sticky top-0 lg:top-16 z-30 flex items-center gap-2 border-b border-black/5 bg-white/95 px-3 py-2.5 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur">
+      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-black/5 bg-white/95 px-3 py-2.5 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur">
         <button
           type="button"
           onClick={() => navigate(-1)}

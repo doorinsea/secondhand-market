@@ -26,7 +26,7 @@ export function Layout() {
     >
       <OfflineBanner />
       {!hideNav && <BottomNav />}
-      <main className={`flex-1 ${hideNav ? '' : 'pb-20 lg:pb-0'}`}>
+      <main className={`flex-1 ${hideNav ? '' : 'pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-[calc(4rem+env(safe-area-inset-bottom))]'}`}>
         <Suspense fallback={<RouteFallback />}>
           <div key={pathname} className="page-enter">
             <Outlet />

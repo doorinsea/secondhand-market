@@ -1,23 +1,27 @@
 import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { marketApi, subscribeToChat } from '../api/market'
 import { productErrorMessage } from '../api/products'
 import { AccountGate } from '../components/AccountGate'
 import { useProductQuery } from '../store/useProductQuery'
 import { formatListTime } from '../utils'
 
-export function MarketMessages() {
+export function MarketMessages({ sidebar = false }: { sidebar?: boolean }) {
   return (
-    <>
-      <header className="bg-gradient-to-b from-brand to-[#ffe95c] px-4 pb-4 pt-[calc(env(safe-area-inset-top)+1rem)]">
-        <h1 className="text-lg font-extrabold">消息</h1>
-      </header>
-      <AccountGate>{(userId) => <ConversationList key={userId} userId={userId} />}</AccountGate>
-    </>
+    <div className={sidebar ? "hidden lg:block" : "lg:grid lg:grid-cols-[32%_1fr] lg:min-h-[calc(100dvh-4rem)]"}>
+      <div className="min-w-0 lg:border-r lg:border-neutral-200">
+        <header className="bg-gradient-to-b from-brand to-[#ffe95c] px-4 pb-4 pt-[calc(env(safe-area-inset-top)+1rem)]">
+          <h1 className="text-lg font-extrabold">消息</h1>
+        </header>
+        <AccountGate>{(userId) => <ConversationList key={userId} userId={userId} />}</AccountGate>
+      </div>
+      {!sidebar && <p className="hidden lg:grid place-items-center bg-white text-neutral-500">选择左侧会话，查看聊天记录</p>}
+    </div>
   )
 }
 
 function ConversationList({ userId }: { userId: string }) {
+  const { id } = useParams()
   const { data: chats = [], loading, error, retry } = useProductQuery(marketApi.chats)
   useEffect(() => subscribeToChat(retry), [retry])
 
@@ -31,8 +35,8 @@ function ConversationList({ userId }: { userId: string }) {
         </div>
       ) : !loading && (
         chats.length ? chats.map((chat) => (
-          <Link key={chat.id} to={'/chat/' + chat.id}
-            className="block rounded-2xl bg-white p-4 shadow-sm focus-visible:outline-2">
+          <Link aria-current={id === chat.id ? "page" : undefined} key={chat.id} to={'/chat/' + chat.id}
+            className="block aria-[current=page]:ring-2 aria-[current=page]:ring-brand rounded-2xl bg-white p-4 shadow-sm focus-visible:outline-2">
             <div className="flex justify-between gap-3 text-sm">
               <span className="break-all font-semibold">{chat.buyerId === userId ? chat.sellerUsername : chat.buyerUsername}</span>
               <span className="shrink-0 text-xs text-neutral-500">{formatListTime(chat.updatedAt)}</span>

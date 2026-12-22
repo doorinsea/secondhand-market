@@ -81,7 +81,7 @@ export function DemoItemDetail() {
 
 function LoadingItem() {
   return (
-    <div className="flex min-h-dvh flex-col bg-white">
+    <div className="item-layout flex min-h-dvh flex-col bg-white">
       <Skeleton className="aspect-square w-full rounded-none" />
       <div className="space-y-3 p-4">
         <Skeleton className="h-7 w-28" />
@@ -129,7 +129,7 @@ function ItemDetails({ item, demo, refresh }: { item: Item; demo?: DemoActions; 
   const sold = item.status === 'sold'
 
   return (
-    <div className="flex min-h-dvh flex-col bg-white">
+    <div className="item-layout flex min-h-dvh flex-col bg-white">
       <div className={`relative aspect-square w-full bg-gradient-to-br ${meta.gradient}`}>
         {images.length > 0 ? (
           <div

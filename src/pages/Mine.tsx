@@ -28,7 +28,7 @@ export function Mine() {
       {user ? (
         <SignedInMine key={user.id} userId={user.id} username={user.username} />
       ) : (
-        <section className="relative mx-4 -mt-5 rounded-2xl bg-white p-5 shadow-sm">
+        <section className="relative mx-4 -mt-5 sm:mx-auto sm:max-w-lg rounded-2xl bg-white p-5 shadow-sm">
           {loading ? (
             <div className="space-y-3">
               <Skeleton className="h-5 w-24" />
@@ -117,7 +117,7 @@ function SignedInMine({ userId, username }: { userId: string; username: string }
   }
 
   return (
-    <div className="-mt-5 px-4 pb-6">
+    <div className="mine-layout -mt-5 px-4 pb-6">
       <section className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm">
         <span
           className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-2xl"
@@ -173,7 +173,7 @@ function SignedInMine({ userId, username }: { userId: string; username: string }
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {Array.from({ length: 4 }).map((_, index) => (
               <div key={index} className="overflow-hidden rounded-2xl bg-white">
                 <Skeleton className="aspect-square w-full rounded-none" />
@@ -213,7 +213,7 @@ function SignedInMine({ userId, username }: { userId: string; username: string }
             }
           />
         ) : (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {items.map((item, index) => {
               const busy = busyId === item.id
               const locked = item.status === 'reserved' || item.completedSale

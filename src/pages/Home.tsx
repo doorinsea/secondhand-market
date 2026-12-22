@@ -142,7 +142,7 @@ export function Home() {
 
   return (
     <div>
-      <header className="sticky top-0 z-30 bg-gradient-to-b from-brand to-[#ffe95c] px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
+      <header className="sticky top-0 lg:top-16 z-30 bg-gradient-to-b from-brand to-[#ffe95c] px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
         <div className="mb-3 flex items-center justify-between">
           <div>
             <h1 className="text-lg font-extrabold tracking-tight">闲置换换</h1>
@@ -230,7 +230,7 @@ export function Home() {
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
             {Array.from({ length: 8 }).map((_, index) => (
               <div key={index} className="overflow-hidden rounded-2xl bg-white">
                 <Skeleton className="aspect-square w-full rounded-none" />
@@ -273,7 +273,7 @@ export function Home() {
           />
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
               {items.map((item, index) => (
                 <div
                   key={item.id}

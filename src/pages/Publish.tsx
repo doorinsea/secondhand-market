@@ -153,7 +153,7 @@ export function Publish() {
 
   return (
     <div className="pb-6">
-      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-black/5 bg-white/95 px-3 py-2.5 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur">
+      <header className="sticky top-0 lg:top-16 z-30 flex items-center gap-2 border-b border-black/5 bg-white/95 px-3 py-2.5 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur">
         <button
           type="button"
           onClick={() => navigate(-1)}
@@ -177,9 +177,9 @@ export function Publish() {
             </>
           )}
         </section>
-      ) : <form onSubmit={handleSubmit} className="space-y-3 p-3">
+      ) : <form onSubmit={handleSubmit} className="space-y-3 p-3 lg:mx-auto lg:grid lg:max-w-[1320px] lg:grid-cols-[5fr_6fr] lg:gap-4 lg:space-y-0 lg:p-6 lg:[&>:not(:first-child)]:col-start-2 lg:[&>*]:min-w-0">
         <section
-          className={`rounded-2xl bg-white p-3 transition ${
+          className={`lg:col-start-1 lg:row-start-1 lg:row-span-7 lg:self-start rounded-2xl bg-white p-3 transition ${
             dragOver ? 'ring-2 ring-brand' : ''
           }`}
           onDragOver={(event) => {

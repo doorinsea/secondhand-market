@@ -4,7 +4,7 @@ import { marketApi, subscribeToChat } from '../api/market'
 import { useAuth } from '../store/AuthContext'
 import { useProductQuery } from '../store/useProductQuery'
 
-export function BottomNav({ wide = false }: { wide?: boolean }) {
+export function BottomNav() {
   const { user } = useAuth()
   const userId = user?.id
   const load = useCallback((signal: AbortSignal) => userId ? marketApi.unread(signal) : Promise.resolve({ count: 0 }), [userId])
@@ -17,9 +17,7 @@ export function BottomNav({ wide = false }: { wide?: boolean }) {
 
   return (
     <nav
-      className={`fixed inset-x-0 bottom-0 z-40 mx-auto flex ${
-        wide ? 'max-w-[480px] lg:max-w-[1100px]' : 'max-w-[480px]'
-      } items-end justify-around border-t border-black/5 bg-white/95 px-2 pb-[calc(env(safe-area-inset-bottom)+0.25rem)] pt-1 backdrop-blur`}
+      className={`market-nav fixed inset-x-0 bottom-0 z-40 mx-auto flex items-end justify-around border-t border-black/5 bg-white/95 px-2 pb-[calc(env(safe-area-inset-bottom)+0.25rem)] pt-1 backdrop-blur`}
     >
       <NavLink
         to="/"

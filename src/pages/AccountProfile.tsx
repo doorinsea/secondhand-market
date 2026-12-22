@@ -21,7 +21,7 @@ export function AccountProfile() {
         <Link to="/" className="text-xs font-semibold">← 首页</Link>
         <h1 className="mt-1 break-all text-lg font-extrabold">{data?.username ?? '用户主页'}</h1>
       </header>
-      <div className="space-y-3 p-4">
+      <div className="space-y-3 p-4 md:mx-auto md:max-w-5xl md:grid md:grid-cols-2 md:gap-4 md:space-y-0 md:[&>:not(article)]:col-span-full">
         {data && !error && (
           <section aria-labelledby="profile-rating" className="space-y-2 rounded-2xl bg-white p-4">
             <h2 id="profile-rating" className="text-sm font-semibold">收到的评分</h2>

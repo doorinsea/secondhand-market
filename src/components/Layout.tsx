@@ -16,23 +16,23 @@ export function Layout() {
   const { pathname } = useLocation()
   const hideNav = pathname.startsWith('/item/') || pathname.startsWith('/demo/item/') || pathname.startsWith('/chat/') || pathname.startsWith('/demo/chat/')
     || pathname === '/login' || pathname === '/register'
-  const wide = pathname === '/'
+  const auth = pathname === '/login' || pathname === '/register'
 
   return (
     <div
       className={`relative mx-auto flex min-h-dvh w-full flex-col bg-[#f4f4f5] shadow-[0_0_40px_rgba(0,0,0,0.08)] ${
-        wide ? 'max-w-[480px] lg:max-w-[1100px]' : 'max-w-[480px]'
+        auth ? 'max-w-[480px]' : 'market-width'
       }`}
     >
       <OfflineBanner />
-      <main className={`flex-1 ${hideNav ? '' : 'pb-20'}`}>
+      {!hideNav && <BottomNav />}
+      <main className={`flex-1 ${hideNav ? '' : 'pb-20 lg:pb-0'}`}>
         <Suspense fallback={<RouteFallback />}>
           <div key={pathname} className="page-enter">
             <Outlet />
           </div>
         </Suspense>
       </main>
-      {!hideNav && <BottomNav wide={wide} />}
     </div>
   )
 }

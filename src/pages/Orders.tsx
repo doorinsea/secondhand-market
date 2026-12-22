@@ -168,7 +168,7 @@ function OrderCard({ order, userId, refresh }: { order: Order; userId: string; r
   }
 
   return (
-    <article className="space-y-3 rounded-2xl bg-white p-4 shadow-sm">
+    <article className="order-row space-y-3 rounded-2xl bg-white p-4 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="mb-1 text-xs text-neutral-500">{buying ? '我买的' : '我卖的'} · {timeAgo(order.createdAt)}</p>

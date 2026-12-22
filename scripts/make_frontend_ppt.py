@@ -180,6 +180,60 @@ def set_shape_text(shp, text, size, color, bold=True):
         style_run(run, size, color, bold)
 
 
+SITE_URL = "https://market-production-0e02ae9a.up.railway.app/"
+STORY_URL = SITE_URL + "story/"
+
+
+def link_text(slide, x, y, w, h, text, url, size=13, color=BLUE, bold=False,
+              align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE):
+    """一段可点击的超链接文字（放映时点击即可打开网站）。"""
+    box = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+    tf = box.text_frame
+    tf.word_wrap = False
+    tf.margin_left = tf.margin_right = Inches(0.02)
+    tf.margin_top = tf.margin_bottom = Inches(0.01)
+    tf.vertical_anchor = anchor
+    p = tf.paragraphs[0]
+    p.alignment = align
+    run = p.add_run()
+    run.text = text
+    style_run(run, size, color, bold)
+    run.hyperlink.address = url
+    run.font.underline = True
+    return box
+
+
+def footer_link(slide):
+    return link_text(slide, 0.55, 7.19, 8.5, 0.25,
+                     "🌐 market-production-0e02ae9a.up.railway.app",
+                     SITE_URL, size=8, color=WHITE)
+
+
+def cover_links(slide):
+    shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 2.05, 5.45, 9.25, 0.6,
+          fill=WHITE, line=RGBColor(0xC3, 0xD4, 0xEA), radius=0.28)
+    link_text(slide, 2.05, 5.45, 9.25, 0.6,
+              "🌐 在线体验：market-production-0e02ae9a.up.railway.app",
+              SITE_URL, size=16, color=BLUE, bold=True, align=PP_ALIGN.CENTER)
+    shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 2.75, 6.14, 7.85, 0.44,
+          fill=WHITE, line=RGBColor(0xC3, 0xD4, 0xEA), radius=0.28)
+    link_text(slide, 2.75, 6.14, 7.85, 0.44,
+              "✨ 四阶段演示站：market-production-0e02ae9a.up.railway.app/story/",
+              STORY_URL, size=12.5, color=BLUE, align=PP_ALIGN.CENTER)
+    textbox(slide, 2.05, 6.60, 9.25, 0.24,
+            "点击链接即可打开网站（放映时直接点）", size=9, color=MUTED,
+            align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
+
+
+def thanks_links(slide):
+    link_text(slide, 0.66, 5.86, 12.0, 0.36,
+              "在线体验：https://market-production-0e02ae9a.up.railway.app/",
+              SITE_URL, size=15, color=BLUE, bold=True, align=PP_ALIGN.CENTER)
+    link_text(slide, 0.66, 6.32, 12.0, 0.34,
+              "四阶段演示站：https://market-production-0e02ae9a.up.railway.app/story/",
+              STORY_URL, size=12.5, color=BLUE, align=PP_ALIGN.CENTER)
+
+
 # 封面
 set_shape_text(prs.slides[0].shapes.title, "闲置换换：校园二手交易平台前端设计", 38, WHITE, True)
 for shp in prs.slides[0].shapes:
@@ -189,6 +243,8 @@ for shp in prs.slides[0].shapes:
         set_shape_text(shp, "2026 年 12 月", 32, INK, False)
     if shp.has_text_frame and "XXXXX" in shp.text_frame.text and "答辩" in shp.text_frame.text:
         shp._element.getparent().remove(shp._element)
+
+cover_links(prs.slides[0])
 
 # 目录
 toc_map = {
@@ -201,12 +257,16 @@ toc_map = {
 for old, new in toc_map.items():
     replace_run_text(prs.slides[1], old, new)
 
+footer_link(prs.slides[1])
+
 # 致谢页
 replace_run_text(thanks_slide, "XXXXXXXXX", "闲置换换 · 校园二手交易平台前端")
 replace_run_text(thanks_slide, "XXX", "郝海栋")
 for shp in thanks_slide.shapes:
     if shp.has_text_frame and "202X" in shp.text_frame.text:
         set_shape_text(shp, "2026 年 12 月", 32, INK, False)
+
+thanks_links(thanks_slide)
 
 PAGES = []
 
@@ -234,6 +294,7 @@ def new_slide(title, number):
     if not has_number:
         textbox(slide, 11.9, 7.17, 1.2, 0.28, str(number), size=10, color=WHITE, bold=True,
                 align=PP_ALIGN.RIGHT)
+    footer_link(slide)
     PAGES.append(slide)
     return slide
 

@@ -5,7 +5,7 @@
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
   const CAT_LABEL = { life: '生活', digital: '数码', study: '学习', other: '其他' };
-  const STAGE_NAMES = { 1: '代码起点', 2: '逆向拆解', 3: '优化', 4: 'AI 体验' };
+  const STAGE_NAMES = { 1: '代码起点', 2: '逆向拆解', 3: '优化', 4: 'AI 体验', 5: '沟通复盘' };
 
   const stages = $$('.stage');
   const navSteps = $$('.nav-step');
@@ -27,7 +27,7 @@
   }
 
   /* ---------------- stage dots ---------------- */
-  for (let n = 1; n <= 4; n += 1) {
+  for (let n = 1; n <= 5; n += 1) {
     const dot = document.createElement('button');
     dot.type = 'button';
     dot.dataset.dot = String(n);
@@ -50,7 +50,7 @@
     if (!autoOn) return;
     autoTimer = setTimeout(() => {
       if (!autoOn) return;
-      if (stage < 4) go(stage + 1);
+      if (stage < 5) go(stage + 1);
     }, 9000);
   }
 
@@ -59,7 +59,7 @@
       stopAuto();
       return;
     }
-    if (stage === 4) go(1);
+    if (stage === 5) go(1);
     autoOn = true;
     autoplayBtn.textContent = '❚❚ 暂停';
     autoplayBtn.setAttribute('aria-pressed', 'true');
@@ -68,7 +68,7 @@
 
   autoplayBtn.addEventListener('click', toggleAuto);
   prevBtn.addEventListener('click', () => go(stage - 1));
-  nextBtn.addEventListener('click', () => go(stage === 4 ? 1 : stage + 1));
+  nextBtn.addEventListener('click', () => go(stage === 5 ? 1 : stage + 1));
   navSteps.forEach((button) => button.addEventListener('click', () => go(button.dataset.goto)));
 
   document.addEventListener('keydown', (event) => {
@@ -81,7 +81,7 @@
     } else if (event.key === 'ArrowLeft') {
       event.preventDefault();
       go(stage - 1);
-    } else if (/^[1-4]$/.test(event.key)) {
+    } else if (/^[1-5]$/.test(event.key)) {
       go(Number(event.key));
     } else if (event.code === 'Space') {
       event.preventDefault();
@@ -90,7 +90,7 @@
   });
 
   function go(n) {
-    const next = Math.min(4, Math.max(1, Number(n) || 1));
+    const next = Math.min(5, Math.max(1, Number(n) || 1));
     stage = next;
     stages.forEach((section) => {
       section.classList.toggle('active', Number(section.dataset.stage) === stage);
@@ -101,17 +101,18 @@
       button.setAttribute('aria-current', on ? 'step' : 'false');
     });
     dots.forEach((dot) => dot.classList.toggle('on', Number(dot.dataset.dot) === stage));
-    stageIndex.textContent = `0${stage} / 04`;
+    stageIndex.textContent = `0${stage} / 05`;
     stageName.textContent = STAGE_NAMES[stage];
     prevBtn.disabled = stage === 1;
-    nextBtn.textContent = stage === 4 ? '↺ 从头再看' : '下一步 →';
+    nextBtn.textContent = stage === 5 ? '↺ 从头再看' : '下一步 →';
     history.replaceState(null, '', `#stage${stage}`);
 
     if (stage === 1) enterStage1();
     if (stage === 3) enterStage3();
     if (stage === 4) enterStage4();
+    if (stage === 5) enterStage5();
     if (autoOn) {
-      if (stage === 4) stopAuto();
+      if (stage === 5) stopAuto();
       else scheduleAuto();
     }
   }
@@ -409,7 +410,14 @@
     }, 350);
   }
 
+  /* ---------------- stage 5: chat retrospective ---------------- */
+  function enterStage5() {
+    const board = $('#chatBoard');
+    if (board) board.scrollTop = 0;
+    $$('.chat-item').forEach((item, index) => item.style.setProperty('--i', index));
+  }
+
   /* ---------------- boot ---------------- */
-  const initialHash = /^#stage([1-4])$/.exec(location.hash || '');
+  const initialHash = /^#stage([1-5])$/.exec(location.hash || '');
   go(initialHash ? Number(initialHash[1]) : 1);
 })();

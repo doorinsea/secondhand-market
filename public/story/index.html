@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <base href="/story/">
   <title>闲置换换 · 前端演进现场</title>
-  <link rel="stylesheet" href="./story.css?v=4">
+  <link rel="stylesheet" href="./story.css?v=5">
 </head>
 <body>
   <div class="backdrop" aria-hidden="true"></div>
@@ -24,6 +24,7 @@
       <button type="button" class="nav-step" data-goto="2"><i>02</i><span>逆向</span></button>
       <button type="button" class="nav-step" data-goto="3"><i>03</i><span>优化</span></button>
       <button type="button" class="nav-step" data-goto="4"><i>04</i><span>AI</span></button>
+      <button type="button" class="nav-step" data-goto="5"><i>05</i><span>沟通</span></button>
     </nav>
 
     <div class="top-actions">
@@ -332,11 +333,97 @@ MARKET_AI_API_KEY=local</pre>
       </div>
     </section>
 
+    <!-- ================= STAGE 5 ================= -->
+    <section class="stage stage-5" data-stage="5" aria-label="阶段五：幕后沟通复盘">
+      <div class="stage-head">
+        <p class="eyebrow">幕后 · 沟通复盘</p>
+        <h1>这不是一次写完的，是一句一句聊出来的。</h1>
+        <p class="lede">你负责说「我想要什么」，我负责把它变成能跑的东西；每一次「再改一版」，下一版就更好一点。下面是我们几次关键对话。</p>
+      </div>
+
+      <div class="chat-layout">
+        <div class="chat-board" id="chatBoard">
+          <p class="chat-banner">不是一句「帮我做个闲鱼」，而是：<b>目标 + 约束 / 素材 + 验收标准</b> —— 也允许 Agent 说“不”。</p>
+          <article class="chat-item">
+            <div class="chat-step"><b>01</b><span>起点</span></div>
+            <div class="chat-body">
+              <p class="bubble user"><em>你</em>做一个校园二手交易平台前端，参考闲鱼的信息架构，分类：生活、数码、学习、其他。</p>
+              <p class="bubble ai"><em>我</em>先别急着写页面：定 React + Vite + TS + Tailwind，接口先走 mock，把首页、详情、发布、我的跑通。</p>
+              <p class="chat-result">第一版 MVP + 一键预览</p>
+            </div>
+          </article>
+          <article class="chat-item">
+            <div class="chat-step"><b>02</b><span>接上后端</span></div>
+            <div class="chat-body">
+              <p class="bubble user"><em>你</em>把远程的账号、商品、订单、聊天、评价都接进来。</p>
+              <p class="bubble ai"><em>我</em>合并 7 个后端 PR——页面不动，接口契约统一，mock 换成真实数据。</p>
+              <p class="chat-result">真实账号 / 订单 / 聊天 / 信用体系</p>
+            </div>
+          </article>
+          <article class="chat-item">
+            <div class="chat-step"><b>03</b><span>眼前一亮</span></div>
+            <div class="chat-body">
+              <p class="bubble user"><em>你</em>再优化一下，要做得完整、好看、老师一眼记住。</p>
+              <p class="bubble ai"><em>我</em>设计系统、微交互、路由分包、PWA 离线、错误边界；主包压到 94 KB。</p>
+              <p class="chat-result">16 + 8 个测试 · CI · PWA 离线</p>
+            </div>
+          </article>
+          <article class="chat-item">
+            <div class="chat-step"><b>04</b><span>AI</span></div>
+            <div class="chat-body">
+              <p class="bubble user"><em>你</em>加入智能搜索，然后补齐测试，最后给出完整优势和话术，交付到 github。</p>
+              <p class="bubble ai"><em>我</em>接千问 qwen-flash：发布助手、智能搜索、沟通话术；模型优先 + 规则兜底，12 秒超时走模板。</p>
+              <p class="chat-result">3 个 AI 场景 · 测试与 CI · 话术文档</p>
+            </div>
+          </article>
+          <article class="chat-item">
+            <div class="chat-step"><b>05</b><span>体验报告</span></div>
+            <div class="chat-body">
+              <p class="bubble user"><em>你</em>根据这个修改一版。</p>
+              <p class="bubble ai"><em>我</em>注册即登录、首页分页、商品管理、订单一键确认、宽屏四列、拖拽上传、评价反馈……一条条改。</p>
+              <p class="chat-result">100 人体验报告里的 9 项修复</p>
+            </div>
+          </article>
+          <article class="chat-item">
+            <div class="chat-step"><b>06</b><span>换种讲法</span></div>
+            <div class="chat-body">
+              <p class="bubble user"><em>你</em>我有一个新的点子……用最真实的网站，从第一步到最后一步把完整步骤展现出来。</p>
+              <p class="bubble ai"><em>我</em>那就把讲述变成一个能点的网站：代码 → 逆向 → 优化 → AI。</p>
+              <p class="chat-result">你现在正在看的 /story/</p>
+            </div>
+          </article>
+          <article class="chat-item">
+            <div class="chat-step"><b>07</b><span>收尾</span></div>
+            <div class="chat-body">
+              <p class="bubble user"><em>你</em>PPT 再精简一些……重点根据网页来讲；也把我们的沟通放进去。</p>
+              <p class="bubble ai"><em>我</em>删掉重复内容：PPT 只留封面、导览和谢谢；网站再加这一页「沟通复盘」。</p>
+              <p class="chat-result">你正在看的这一页</p>
+            </div>
+          </article>
+        </div>
+
+        <aside class="chat-side">
+          <div class="chat-quote">你负责<b>想</b>，<br>我负责把它<b>做出来</b>。</div>
+          <div class="chat-method">
+            <p class="chat-method-title">和 Agent 沟通的 4 个动作</p>
+            <ol class="chat-rules">
+              <li><b>01 给目标</b><span>「参考闲鱼的信息架构，做一个校园二手平台前端，先做 MVP。」</span></li>
+              <li><b>02 给约束 / 素材</b><span>附上 100 人体验报告；「保留后端和部署，只回退 UI。」</span></li>
+              <li><b>03 要证据</b><span>测试过了吗？构建过了吗？线上是新的吗？真的点得动吗？</span></li>
+              <li><b>04 敢让它说“不”</b><span>冲突时先要方案，再拍板：保留后端 / Dockerfile / Railway，只换 UI。</span></li>
+            </ol>
+          </div>
+          <p class="chat-hint">滚动看完整 7 次对话 ↓</p>
+          <a class="chat-cta" href="/" target="_blank" rel="noreferrer">去真实网站看看 →</a>
+        </aside>
+      </div>
+    </section>
+
   </main>
 
   <footer class="bottom-bar">
     <div class="stage-meta">
-      <span class="stage-index" id="stageIndex">01 / 04</span>
+      <span class="stage-index" id="stageIndex">01 / 05</span>
       <span class="stage-name" id="stageName">代码起点</span>
     </div>
     <div class="dots" id="dots" role="tablist" aria-label="进度"></div>
@@ -344,9 +431,9 @@ MARKET_AI_API_KEY=local</pre>
       <button type="button" class="ghost-btn" id="prevBtn">← 上一步</button>
       <button type="button" class="next-btn" id="nextBtn">下一步 →</button>
     </div>
-    <span class="hint">← → 切换 · 1–4 跳转 · 空格 自动播放</span>
+    <span class="hint">← → 切换 · 1–5 跳转 · 空格 自动播放</span>
   </footer>
 
-  <script src="./story.js?v=4"></script>
+  <script src="./story.js?v=5"></script>
 </body>
 </html>
